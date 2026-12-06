@@ -79,6 +79,15 @@ public class ScreenBlock extends BaseEntityBlock {
 
     @Override
     public @NotNull InteractionResult useItemOn(ItemStack heldItem, BlockState state, Level world, BlockPos position, Player player, InteractionHand hand, BlockHitResult hit) {
+        return handleUse(heldItem, state, world, position, player, hand, hit);
+    }
+
+    @Override
+    public @NotNull InteractionResult useWithoutItem(BlockState state, Level world, BlockPos position, Player player, BlockHitResult hit) {
+        return handleUse(ItemStack.EMPTY, state, world, position, player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private InteractionResult handleUse(ItemStack heldItem, BlockState state, Level world, BlockPos position, Player player, InteractionHand hand, BlockHitResult hit) {
         boolean isUpgrade = false;
         ItemStack stack = heldItem.isEmpty() ? null : heldItem;
 
@@ -177,13 +186,13 @@ public class ScreenBlock extends BaseEntityBlock {
             te = (ScreenBlockEntity) world.getBlockEntity(bp);
         }
 
-        te.addScreen(side, size, null, player, true);
-        return InteractionResult.SUCCESS;
-    }
+        ScreenData created = te.addScreen(side, size, null, player, true);
 
-    @Override
-    public @NotNull InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        // Let the creator pick the page right away (the default is the bundled homepage).
+        if (created != null && player instanceof ServerPlayer sp)
+            new SetURLData(pos, side, created.url).sendTo(sp);
+
+        return InteractionResult.SUCCESS;
     }
 
     @Override
