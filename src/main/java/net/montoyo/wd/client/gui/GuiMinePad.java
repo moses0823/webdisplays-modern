@@ -1,357 +1,140 @@
 /*
- * Copyright (C) 2019 BARBOTIN Nicolas
+ * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port of the MinePad GUI: shows the browser texture and forwards input.
  */
 
 package net.montoyo.wd.client.gui;
 
-import com.cinemamod.mcef.MCEFBrowser;
-import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.client.ClientProxy;
-import net.montoyo.wd.utilities.browser.WDBrowser;
-import net.montoyo.wd.utilities.browser.handlers.js.Scripts;
 import net.montoyo.wd.utilities.data.BlockSide;
-import org.cef.misc.CefCursorType;
-import org.lwjgl.glfw.GLFW;
 
-import java.util.Optional;
-
-import static net.minecraftforge.api.distmarker.Dist.CLIENT;
-
-@OnlyIn(CLIENT)
 public class GuiMinePad extends WDScreen {
+	private static final Component TITLE = Component.translatable("gui.webdisplays.minepad.title");
 
-	private ClientProxy.PadData pad;
-	private double vx;
-	private double vy;
-	private double vw;
-	private double vh;
-
-	public GuiMinePad() {
-		super(Component.nullToEmpty(null));
-	}
+	private final ClientProxy.PadData pad;
+	private int padX;
+	private int padY;
+	private int padW;
+	private int padH;
 
 	public GuiMinePad(ClientProxy.PadData pad) {
-		this();
+		super(TITLE, null);
 		this.pad = pad;
 	}
 
-	int trueWidth, trueHeight;
-
 	@Override
-	public void init() {
-		vw = ((double) width) - 32.0f;
-		vh = vw / WebDisplays.PAD_RATIO;
-		vx = 16.0f;
-		vy = (((double) height) - vh) / 2.0f;
+	protected void init() {
+		padH = Math.min(height - 40, (int) (width * 0.9 * 30.0 / 59.0));
+		padW = (int) (padH * 59.0 / 30.0);
+		padX = (width - padW) / 2;
+		padY = (height - padH) / 2;
 
-		trueWidth = width;
-		trueHeight = height;
-
-		this.width = (int) vw;
-		this.height = (int) vh;
-
-		super.init();
-
-		((MCEFBrowser) pad.view).setCursor(CefCursorType.fromId(pad.activeCursor));
-		((MCEFBrowser) pad.view).setCursorChangeListener((id) -> {
-			pad.activeCursor = id;
-			((MCEFBrowser) pad.view).setCursor(CefCursorType.fromId(id));
-		});
+		pad.view.resize(Math.max(1, padW), Math.max(1, padH));
+		pad.view.setFocus(true);
 	}
 
-	private static void addRect(BufferBuilder bb, double x, double y, double w, double h) {
-		bb.vertex(x, y, 0.0).color(255, 255, 255, 255).endVertex();
-		bb.vertex(x + w, y, 0.0).color(255, 255, 255, 255).endVertex();
-		bb.vertex(x + w, y + h, 0.0).color(255, 255, 255, 255).endVertex();
-		bb.vertex(x, y + h, 0.0).color(255, 255, 255, 255).endVertex();
+	private int browserX(double guiX) {
+		return (int) ((guiX - padX) * 1000.0 / Math.max(1, padW));
+	}
+
+	private int browserY(double guiY) {
+		return (int) ((guiY - padY) * 1000.0 / Math.max(1, padH));
+	}
+
+	private boolean inside(double x, double y) {
+		return x >= padX && y >= padY && x < padX + padW && y < padY + padH;
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float ptt) {
-		width = trueWidth;
-		height = trueHeight;
-		renderBackground(graphics);
-		width = (int) vw;
-		height = (int) vh;
-
-		RenderSystem.disableCull();
-		RenderSystem.setShaderColor(0.73f, 0.73f, 0.73f, 1.0f);
-
-		Tesselator t = Tesselator.getInstance();
-		BufferBuilder bb = t.getBuilder();
-		bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		addRect(bb, vx, vy - 16, vw, 16);
-		addRect(bb, vx, vy + vh, vw, 16);
-		addRect(bb, vx - 16, vy, 16, vh);
-		addRect(bb, vx + vw, vy, 16, vh);
-		t.end();
-
-		if (pad.view != null) {
-//            pad.view.draw(poseStack, vx, vy + vh, vx + vw, vy);
-			RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-			RenderSystem.disableDepthTest();
-			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-			RenderSystem.setShaderTexture(0, ((MCEFBrowser) pad.view).getRenderer().getTextureID());
-			t = Tesselator.getInstance();
-			BufferBuilder buffer = t.getBuilder();
-			buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-			double x1 = vx;
-			double y1 = vy;
-			double x2 = vx + vw;
-			double y2 = vy + vh;
-			buffer.vertex(graphics.pose().last().pose(), (float) x1, (float) y1, 0.0f).uv(0.0F, 0.0F).color(255, 255, 255, 255).endVertex();
-			buffer.vertex(graphics.pose().last().pose(), (float) x2, (float) y1, 0.0f).uv(1.0F, 0.0F).color(255, 255, 255, 255).endVertex();
-			buffer.vertex(graphics.pose().last().pose(), (float) x2, (float) y2, 0.0f).uv(1.0F, 1.0F).color(255, 255, 255, 255).endVertex();
-			buffer.vertex(graphics.pose().last().pose(), (float) x1, (float) y2, 0.0f).uv(0.0F, 1.0F).color(255, 255, 255, 255).endVertex();
-			t.end();
-			RenderSystem.enableDepthTest();
-		}
-
-		RenderSystem.enableCull();
-
-		graphics.drawString(
-				minecraft.font, Language.getInstance().getOrDefault(
-						"webdisplays.gui.minepad.close"
-				), (int) vx + 4, (int) vy - minecraft.font.lineHeight - 3, 16777215, true
-		);
-	}
-
-	@Override
-	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		return this.keyChanged(keyCode, scanCode, modifiers, true) || super.keyPressed(keyCode, scanCode, modifiers);
-	}
-
-	@Override
-	public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-		return this.keyChanged(keyCode, scanCode, modifiers, false) || super.keyReleased(keyCode, scanCode, modifiers);
-	}
-
-	@Override
-	public boolean charTyped(char codePoint, int modifiers) {
-		if (pad.view != null) {
-			((MCEFBrowser) pad.view).sendKeyTyped(codePoint, modifiers);
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		if (inside(event.x(), event.y())) {
+			pad.view.onMouseMoved(browserX(event.x()), browserY(event.y()));
+			pad.view.onMouseClicked(event, doubled);
 			return true;
-		} else {
-			return super.charTyped(codePoint, modifiers);
 		}
+
+		return super.mouseClicked(event, doubled);
 	}
 
-	/* copied from MCEF */
-	public boolean keyChanged(int keyCode, int scanCode, int modifiers, boolean pressed) {
-		assert minecraft != null;
-		if ((modifiers & GLFW.GLFW_MOD_SHIFT) == GLFW.GLFW_MOD_SHIFT && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (inside(event.x(), event.y())) {
+			pad.view.onMouseReleased(event);
+			return true;
+		}
+
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public void mouseMoved(double x, double y) {
+		if (inside(x, y))
+			pad.view.onMouseMoved(browserX(x), browserY(y));
+
+		super.mouseMoved(x, y);
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (inside(x, y)) {
+			pad.view.onMouseScrolled(browserX(x), browserY(y), scrollY);
+			return true;
+		}
+
+		return super.mouseScrolled(x, y, scrollX, scrollY);
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		pad.view.onCharTyped(event);
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (event.isEscape()) {
 			onClose();
 			return true;
 		}
 
-		InputConstants.Key iuKey = InputConstants.getKey(keyCode, scanCode);
-		String keystr = iuKey.getDisplayName().getString();
-//        System.out.println("KEY STR " + keystr);
-		if (keystr.length() == 0)
-			return false;
+		pad.view.onKeyPressed(event);
+		return true;
+	}
 
-		char key = keystr.charAt(keystr.length() - 1);
+	@Override
+	public boolean keyReleased(KeyEvent event) {
+		pad.view.onKeyReleased(event);
+		return true;
+	}
 
-		if (keystr.equals("Enter")) {
-			keyCode = 10;
-			key = '\n';
-		}
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		super.extractRenderState(graphics, mouseX, mouseY, a);
 
-		if (pad.view != null) {
-			if (pressed)
-				((MCEFBrowser) pad.view).sendKeyPress(keyCode, scanCode, modifiers);
-			else
-				((MCEFBrowser) pad.view).sendKeyRelease(keyCode, scanCode, modifiers);
+		Identifier tex = pad.textureId;
+		graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, padX, padY, 0, 0, padW, padH, padW, padH);
 
-			if (pressed && key == '\n')
-				if (modifiers != 0) ((MCEFBrowser) pad.view).sendKeyTyped('\r', modifiers);
-			return true;
-		}
+		if (pad.view.getCefBrowser().isLoading())
+			graphics.centeredText(font, Component.literal("Loading..."), padX + padW / 2, padY + padH / 2, 0xFFFFFF);
+	}
 
+	@Override
+	public boolean isForBlock(BlockPos bp, BlockSide bs) {
 		return false;
-	}
-
-	@Override
-	public void mouseMoved(double mouseX, double mouseY) {
-		super.mouseMoved(mouseX, mouseY);
-		mouse(-1, false, (int) mouseX, (int) mouseY, 0);
-	}
-
-	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		mouse(button, true, (int) mouseX, (int) mouseY, 0);
-		return super.mouseClicked(mouseX, mouseY, button);
-	}
-
-	@Override
-	public boolean mouseReleased(double mouseX, double mouseY, int button) {
-		mouse(button, false, (int) mouseX, (int) mouseY, 0);
-		return super.mouseReleased(mouseX, mouseY, button);
-	}
-
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-		double mx = (mouseX - vx) / vw;
-		double my = (mouseY - vy) / vh;
-		int sx = (int) (mx * WebDisplays.INSTANCE.padResX);
-		int sy = (int) (my * WebDisplays.INSTANCE.padResY);
-		// TODO: this doesn't work, and I don't understand why?
-		((MCEFBrowser) pad.view).sendMouseWheel(sx, sy, amount, (hasControlDown() && !hasAltDown() && !hasShiftDown()) ? GLFW.GLFW_MOD_CONTROL : 0);
-
-		return super.mouseScrolled(mouseX, mouseY, amount);
-	}
-
-	public void capturedMouse(double scaledX, double scaledY, int sx, int sy) {
-		double centerX = (int) (0.5 * (double) this.minecraft.getWindow().getGuiScaledWidth());
-		double centerY = (int) (0.5 * (double) this.minecraft.getWindow().getGuiScaledHeight());
-
-		if (sx == (int) centerX && sy == (int) centerY) return;
-
-		double mx = (centerX - vx) / vw;
-		double my = (centerY - vy) / vh;
-		double scaledCentX = (mx * WebDisplays.INSTANCE.padResX);
-		double scaledCentY = (my * WebDisplays.INSTANCE.padResY);
-
-		double deltX = scaledX - scaledCentX;
-		double deltY = scaledY - scaledCentY;
-
-		String scr = Scripts.MOUSE_EVENT;
-		pad.view.executeJavaScript(
-				scr
-						.replace("%xCoord%", "" + (int) centerX)
-						.replace("%yCoord%", "" + (int) centerY)
-						.replace("%xDelta%", "" + (deltX))
-						.replace("%yDelta%", "" + (deltY)),
-				"WebDisplays", 0
-		);
-
-		// lock mouse
-		try {
-			double xpos = (this.minecraft.getWindow().getScreenWidth() / 2);
-			double ypos = (this.minecraft.getWindow().getScreenHeight() / 2);
-			GLFW.glfwSetCursorPos(minecraft.getWindow().getWindow(), xpos, ypos);
-		} catch (Throwable ignored) {
-		}
-	}
-
-	public void mouse(int btn, boolean pressed, int sx, int sy, double scrollAmount) {
-		double mx = (sx - vx) / vw;
-		double my = (sy - vy) / vh;
-
-		if (pad.view != null && mx >= 0 && mx <= 1) {
-			//Scale again according to the webview
-			int scaledX = (int) (mx * WebDisplays.INSTANCE.padResX);
-			int scaledY = (int) (my * WebDisplays.INSTANCE.padResY);
-
-			if (btn == -1) {
-				if (locked)
-					capturedMouse(mx * WebDisplays.INSTANCE.padResX, my * WebDisplays.INSTANCE.padResY, sx, sy);
-				else ((MCEFBrowser) pad.view).sendMouseMove(scaledX, scaledY);
-			} else if (pressed)
-				((MCEFBrowser) pad.view).sendMousePress(scaledX, scaledY, btn);
-			else ((MCEFBrowser) pad.view).sendMouseRelease(scaledX, scaledY, btn);
-			pad.view.setFocus(true);
-		}
-	}
-
-	public static Optional<Character> getChar(int keyCode, int scanCode) {
-		String keystr = GLFW.glfwGetKeyName(keyCode, scanCode);
-		if (keystr == null) {
-			keystr = "\0";
-		}
-		if (keyCode == GLFW.GLFW_KEY_ENTER) {
-			keystr = "\n";
-		}
-		if (keystr.length() == 0) {
-			return Optional.empty();
-		}
-
-		return Optional.of(keystr.charAt(keystr.length() - 1));
-	}
-
-	@Override
-	public void tick() {
-		if (pad.view == null)
-			minecraft.setScreen(null); //In case the user dies with the pad in the hand
-		pollElement();
-	}
-
-	@Override
-	public boolean isForBlock(BlockPos bp, BlockSide side) {
-		return false;
-	}
-
-	@Override
-	public void removed() {
-		super.removed();
-		InputConstants.updateRawMouseInput(
-				minecraft.getWindow().getWindow(),
-				Minecraft.getInstance().options.rawMouseInput().get()
-		);
-		if (pad.view instanceof MCEFBrowser browser) {
-			browser.setCursor(CefCursorType.POINTER);
-			browser.setCursorChangeListener((cursor) -> {
-				pad.activeCursor = cursor;
-			});
-		}
 	}
 
 	@Override
 	public void onClose() {
+		pad.view.setFocus(false);
 		super.onClose();
-		removed();
-		this.minecraft.popGuiLayer();
-	}
-
-	boolean locked = false;
-	double lockCenterX = -1;
-	double lockCenterY = -1;
-
-	protected void updateCrd(JsonObject obj) {
-		if (obj.getAsJsonPrimitive("exists").getAsBoolean()) {
-			locked = true;
-			RenderSystem.recordRenderCall(() -> {
-				InputConstants.updateRawMouseInput(
-						minecraft.getWindow().getWindow(),
-						obj.getAsJsonPrimitive("unadjust").getAsBoolean()
-				);
-				GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().getWindow(), 208897, GLFW.GLFW_CURSOR_DISABLED);
-			});
-			lockCenterX = obj.getAsJsonPrimitive("x").getAsDouble() + obj.getAsJsonPrimitive("w").getAsDouble() / 2;
-			lockCenterY = obj.getAsJsonPrimitive("y").getAsDouble() + obj.getAsJsonPrimitive("h").getAsDouble() / 2;
-		} else {
-			if (locked) {
-				locked = false;
-				RenderSystem.recordRenderCall(()->{
-					InputConstants.updateRawMouseInput(
-							minecraft.getWindow().getWindow(),
-							Minecraft.getInstance().options.rawMouseInput().get()
-					);
-					GLFW.glfwSetInputMode(Minecraft.getInstance().getWindow().getWindow(), 208897, GLFW.GLFW_CURSOR_NORMAL);
-					GLFW.glfwSetCursor(Minecraft.getInstance().getWindow().getWindow(), CefCursorType.fromId(pad.activeCursor).glfwId);
-				});
-			}
-		}
-	}
-
-	protected void pollElement() {
-		if (pad.view instanceof WDBrowser browser) {
-			JsonObject object = browser.pointerLockElement().getObj();
-			if (object != null) updateCrd(object);
-		}
 	}
 }

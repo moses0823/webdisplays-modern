@@ -9,12 +9,12 @@ import net.minecraft.world.item.ItemStack;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.utilities.data.BlockSide;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public interface IUpgrade {
-    void onInstall(@Nonnull ScreenBlockEntity tes, @Nonnull BlockSide screenSide, @Nullable Player player, @Nonnull ItemStack is);
-    boolean onRemove(@Nonnull ScreenBlockEntity tes, @Nonnull BlockSide screenSide, @Nullable Player player, @Nonnull ItemStack is); //Return true to prevent dropping
-    boolean isSameUpgrade(@Nonnull ItemStack myStack, @Nonnull ItemStack otherStack); //myStack.getItem() is an instance of this class
-    String getJSName(@Nonnull ItemStack is); //modname:upgradename
+    void onInstall(@NotNull ScreenBlockEntity tes, @NotNull BlockSide screenSide, @Nullable Player player, @NotNull ItemStack is);
+    boolean onRemove(@NotNull ScreenBlockEntity tes, @NotNull BlockSide screenSide, @Nullable Player player, @NotNull ItemStack is); //Return true to prevent dropping
+    boolean isSameUpgrade(@NotNull ItemStack myStack, @NotNull ItemStack otherStack); //myStack.getItem() is an instance of this class
+    String getJSName(@NotNull ItemStack is); //modname:upgradename
 }

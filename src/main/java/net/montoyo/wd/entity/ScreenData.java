@@ -1,28 +1,34 @@
+/*
+ * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port of ScreenData.
+ */
+
 package net.montoyo.wd.entity;
 
-import com.cinemamod.mcef.MCEF;
-import com.cinemamod.mcef.MCEFBrowser;
-import com.cinemamod.mcef.listeners.MCEFCursorChangeListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.montoyo.wd.WebDisplays;
-import net.montoyo.wd.client.ClientProxy;
 import net.montoyo.wd.config.CommonConfig;
 import net.montoyo.wd.core.ScreenRights;
-import net.montoyo.wd.utilities.*;
-import net.montoyo.wd.utilities.browser.InWorldQueries;
+import net.montoyo.wd.utilities.Log;
+import net.montoyo.wd.utilities.NibbleArray;
+import net.montoyo.wd.utilities.ScreenIterator;
+import net.montoyo.wd.utilities.VideoType;
 import net.montoyo.wd.utilities.browser.WDBrowser;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.data.Rotation;
 import net.montoyo.wd.utilities.math.Vector2i;
 import net.montoyo.wd.utilities.serialization.NameUUIDPair;
-import org.cef.browser.CefBrowser;
 
 import java.util.ArrayList;
 import java.util.UUID;
@@ -33,12 +39,12 @@ public class ScreenData {
     public Vector2i resolution;
     public Rotation rotation = Rotation.ROT_0;
     public String url;
-    protected VideoType videoType;
+    public VideoType videoType;
     public NameUUIDPair owner;
     public ArrayList<NameUUIDPair> friends;
     public int friendRights;
     public int otherRights;
-    public CefBrowser browser;
+    public WDBrowser browser;
     public ArrayList<ItemStack> upgrades;
     public boolean doTurnOnAnim;
     public long turnOnTime;
@@ -51,17 +57,17 @@ public class ScreenData {
 
     public static ScreenData deserialize(CompoundTag tag) {
         ScreenData ret = new ScreenData();
-        ret.side = BlockSide.values()[tag.getByte("Side")];
-        ret.size = new Vector2i(tag.getInt("Width"), tag.getInt("Height"));
-        ret.resolution = new Vector2i(tag.getInt("ResolutionX"), tag.getInt("ResolutionY"));
-        ret.rotation = Rotation.values()[tag.getByte("Rotation")];
-        ret.url = tag.getString("URL");
+        ret.side = BlockSide.values()[tag.getByteOr("Side", (byte) 0)];
+        ret.size = new Vector2i(tag.getIntOr("Width", 1), tag.getIntOr("Height", 1));
+        ret.resolution = new Vector2i(tag.getIntOr("ResolutionX", 0), tag.getIntOr("ResolutionY", 0));
+        ret.rotation = Rotation.values()[tag.getByteOr("Rotation", (byte) 0)];
+        ret.url = tag.getStringOr("URL", "");
         ret.videoType = VideoType.getTypeFromURL(ret.url);
 
         if (ret.resolution.x <= 0 || ret.resolution.y <= 0) {
             float psx = ((float) ret.size.x) * 16.f - 4.f;
             float psy = ((float) ret.size.y) * 16.f - 4.f;
-            psx *= 8.f; //TODO: Use ratio in config file
+            psx *= 8.f;
             psy *= 8.f;
 
             ret.resolution.x = (int) psx;
@@ -69,31 +75,41 @@ public class ScreenData {
         }
 
         if (tag.contains("OwnerName")) {
-            String name = tag.getString("OwnerName");
-            UUID uuid = tag.getUUID("OwnerUUID");
+            String name = tag.getStringOr("OwnerName", "");
+            UUID uuid = new UUID(tag.getLongOr("OwnerMSB", 0L), tag.getLongOr("OwnerLSB", 0L));
             ret.owner = new NameUUIDPair(name, uuid);
         }
 
-        ListTag friends = tag.getList("Friends", 10);
+        ListTag friends = tag.getListOrEmpty("Friends");
         ret.friends = new ArrayList<>(friends.size());
 
         for (int i = 0; i < friends.size(); i++) {
-            CompoundTag nf = friends.getCompound(i);
-            NameUUIDPair pair = new NameUUIDPair(nf.getString("Name"), nf.getUUID("UUID"));
+            CompoundTag nf = friends.getCompoundOrEmpty(i);
+            NameUUIDPair pair = new NameUUIDPair(nf.getStringOr("Name", ""),
+                    new UUID(nf.getLongOr("UUID_MSB", 0L), nf.getLongOr("UUID_LSB", 0L)));
             ret.friends.add(pair);
         }
 
-        ret.friendRights = tag.getByte("FriendRights");
-        ret.otherRights = tag.getByte("OtherRights");
+        ret.friendRights = tag.getByteOr("FriendRights", (byte) 0);
+        ret.otherRights = tag.getByteOr("OtherRights", (byte) 0);
 
-        ListTag upgrades = tag.getList("Upgrades", 10);
+        ListTag upgrades = tag.getListOrEmpty("Upgrades");
         ret.upgrades = new ArrayList<>();
 
-        for (int i = 0; i < upgrades.size(); i++)
-            ret.upgrades.add(ItemStack.of(upgrades.getCompound(i)));
+        for (int i = 0; i < upgrades.size(); i++) {
+            CompoundTag ut = upgrades.getCompoundOrEmpty(i);
+            Identifier itemId = Identifier.tryParse(ut.getStringOr("id", "minecraft:air"));
+
+            if (itemId == null)
+                continue;
+
+            Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(itemId);
+            if (item != null)
+                ret.upgrades.add(new ItemStack(item, Math.max(1, ut.getIntOr("Count", 1))));
+        }
 
         if (tag.contains("AutoVolume"))
-            ret.autoVolume = tag.getBoolean("AutoVolume");
+            ret.autoVolume = tag.getBooleanOr("AutoVolume", true);
 
         return ret;
     }
@@ -112,14 +128,16 @@ public class ScreenData {
             Log.warning("Found TES with NO OWNER!!");
         else {
             tag.putString("OwnerName", owner.name);
-            tag.putUUID("OwnerUUID", owner.uuid);
+            tag.putLong("OwnerMSB", owner.uuid.getMostSignificantBits());
+            tag.putLong("OwnerLSB", owner.uuid.getLeastSignificantBits());
         }
 
         ListTag list = new ListTag();
         for (NameUUIDPair f : friends) {
             CompoundTag nf = new CompoundTag();
             nf.putString("Name", f.name);
-            nf.putUUID("UUID", f.uuid);
+            nf.putLong("UUID_MSB", f.uuid.getMostSignificantBits());
+            nf.putLong("UUID_LSB", f.uuid.getLeastSignificantBits());
 
             list.add(nf);
         }
@@ -129,8 +147,12 @@ public class ScreenData {
         tag.putByte("OtherRights", (byte) otherRights);
 
         list = new ListTag();
-        for (ItemStack is : upgrades)
-            list.add(is.save(new CompoundTag()));
+        for (ItemStack is : upgrades) {
+            CompoundTag ct = new CompoundTag();
+            ct.putString("id", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(is.getItem()).toString());
+            ct.putInt("Count", is.getCount());
+            list.add(ct);
+        }
 
         tag.put("Upgrades", list);
         tag.putBoolean("AutoVolume", autoVolume);
@@ -138,11 +160,11 @@ public class ScreenData {
     }
 
     public int rightsFor(Player ply) {
-        return rightsFor(ply.getGameProfile().getId());
+        return rightsFor(ply.getGameProfile().id());
     }
 
     public int rightsFor(UUID uuid) {
-        if (owner.uuid.equals(uuid))
+        if (owner != null && owner.uuid.equals(uuid))
             return ScreenRights.ALL;
 
         return friends.stream().anyMatch(f -> f.uuid.equals(uuid)) ? friendRights : otherRights;
@@ -170,7 +192,6 @@ public class ScreenData {
         }
     }
 
-
     public void clampResolution() {
         if (resolution.x > CommonConfig.Screen.maxResolutionX) {
             float newY = ((float) resolution.y) * ((float) CommonConfig.Screen.maxResolutionX) / ((float) resolution.x);
@@ -186,26 +207,20 @@ public class ScreenData {
     }
 
     public void createBrowser(ScreenBlockEntity be, boolean doAnim) {
-        if (WebDisplays.PROXY instanceof ClientProxy) {
-            browser = WDBrowser.createBrowser(WebDisplays.applyBlacklist(url != null ? url : "https://www.google.com"), false);
+        int w = rotation.isVertical ? resolution.y : resolution.x;
+        int h = rotation.isVertical ? resolution.x : resolution.y;
 
-            // set screen
-            if (browser instanceof MCEFBrowser mcefBrowser) {
-                if (rotation.isVertical)
-                    mcefBrowser.resize(resolution.y, resolution.x);
-                else
-                    mcefBrowser.resize(resolution.x, resolution.y);
+        String target = WebDisplays.applyBlacklist(WebDisplays.translateUrl(url != null ? url : CommonConfig.Browser.homepage));
+        browser = WebDisplays.PROXY.createBrowser(target, w, h, be, side);
 
-                mcefBrowser.setCursorChangeListener((type) -> mouseType = type);
-            }
+        doTurnOnAnim = doAnim;
+        turnOnTime = System.currentTimeMillis();
+    }
 
-            // setup screen as in world
-            if (browser instanceof WDBrowser wdBrowser) {
-                InWorldQueries.attach(be, side, wdBrowser);
-            }
-
-            doTurnOnAnim = doAnim;
-            turnOnTime = System.currentTimeMillis();
+    public void closeBrowser() {
+        if (browser != null) {
+            browser.close();
+            browser = null;
         }
     }
 }

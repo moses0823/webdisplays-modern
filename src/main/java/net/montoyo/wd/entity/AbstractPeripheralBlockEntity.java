@@ -6,6 +6,8 @@ package net.montoyo.wd.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -20,8 +22,8 @@ import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.Log;
 import net.montoyo.wd.utilities.math.Vector3i;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 public abstract class AbstractPeripheralBlockEntity extends BlockEntity implements IPeripheral {
@@ -32,15 +34,14 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
         super(arg, arg2, arg3);
     }
 
-    // TODO
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
 
-        if (tag.contains("WDScreen", 10)) {
-            CompoundTag scr = tag.getCompound("WDScreen");
-            screenPos = new Vector3i(scr.getInt("X"), scr.getInt("Y"), scr.getInt("Z"));
-            screenSide = BlockSide.values()[scr.getByte("Side")];
+        CompoundTag tag = input.read("WDScreen", CompoundTag.CODEC).orElse(null);
+        if (tag != null) {
+            screenPos = new Vector3i(tag.getIntOr("X", 0), tag.getIntOr("Y", 0), tag.getIntOr("Z", 0));
+            screenSide = BlockSide.values()[tag.getByteOr("Side", (byte) 0)];
         } else {
             screenPos = null;
             screenSide = null;
@@ -48,8 +49,8 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
 
         if (screenPos != null && screenSide != null) {
             CompoundTag scr = new CompoundTag();
@@ -58,21 +59,8 @@ public abstract class AbstractPeripheralBlockEntity extends BlockEntity implemen
             scr.putInt("Z", screenPos.z);
             scr.putByte("Side", (byte) screenSide.ordinal());
 
-            tag.put("WDScreen", scr);
+            output.store("WDScreen", CompoundTag.CODEC, scr);
         }
-    }
-
-    // this is not used for loading from disk, so I'm marking it final
-    @Override
-    public final void deserializeNBT(CompoundTag tag) {
-        super.deserializeNBT(tag);
-    }
-
-    // this is not used for writing to disk, so I'm marking it final
-    @Override
-    @Nonnull
-    public final CompoundTag serializeNBT() {
-        return super.serializeNBT();
     }
 
     @Override

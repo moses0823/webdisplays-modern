@@ -1,153 +1,114 @@
 /*
- * Copyright (C) 2019 BARBOTIN Nicolas
+ * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port of the "set URL" GUI, used both for screens and MinePads.
  */
 
 package net.montoyo.wd.client.gui;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.nbt.CompoundTag;
 import net.montoyo.wd.WebDisplays;
-import net.montoyo.wd.client.ClientProxy;
-import net.montoyo.wd.client.gui.controls.Button;
-import net.montoyo.wd.client.gui.controls.TextField;
-import net.montoyo.wd.client.gui.loading.FillControl;
+import net.montoyo.wd.data.SetURLData;
 import net.montoyo.wd.entity.ScreenBlockEntity;
-import net.montoyo.wd.item.ItemMinePad2;
-import net.montoyo.wd.net.WDNetworkRegistry;
+import net.montoyo.wd.net.WDPackets;
 import net.montoyo.wd.net.server_bound.C2SMessageMinepadUrl;
 import net.montoyo.wd.net.server_bound.C2SMessageScreenCtrl;
 import net.montoyo.wd.utilities.data.BlockSide;
-import net.montoyo.wd.utilities.serialization.Util;
-import net.montoyo.wd.utilities.math.Vector3i;
 
-import java.io.IOException;
-import java.util.Map;
 import java.util.UUID;
 
-@Mod.EventBusSubscriber(Dist.CLIENT)
 public class GuiSetURL2 extends WDScreen {
-	
-	//Screen data
-	private ScreenBlockEntity tileEntity;
-	private BlockSide screenSide;
-	private Vector3i remoteLocation;
-	
-	//Pad data
-	private ItemStack stack;
-	private final boolean isPad;
-	
-	//Common
-	private final String screenURL;
-	
-	@FillControl
-	private TextField tfURL;
-	
-	@FillControl
-	private Button btnShutDown;
-	
-	@FillControl
-	private Button btnCancel;
-	
-	@FillControl
-	private Button btnOk;
-	
-	public GuiSetURL2(ScreenBlockEntity tes, BlockSide side, String url, Vector3i rl) {
-		super(Component.nullToEmpty(null));
-		tileEntity = tes;
-		screenSide = side;
-		remoteLocation = rl;
-		isPad = false;
-		screenURL = url;
+	private static final Component TITLE = Component.translatable("gui.webdisplays.set_url.title");
+
+	private final SetURLData data;
+	private final ItemStack pad;
+	private EditBox urlBox;
+	private String lastUrl;
+
+	public GuiSetURL2(SetURLData data) {
+		super(TITLE, null);
+		this.data = data;
+		this.pad = null;
+		this.lastUrl = data.url;
 	}
-	
-	public GuiSetURL2(ItemStack is, String url) {
-		super(Component.nullToEmpty(null));
-		isPad = true;
-		stack = is;
-		screenURL = url;
+
+	public GuiSetURL2(ItemStack pad, String padURL) {
+		super(TITLE, null);
+		this.data = null;
+		this.pad = pad;
+		this.lastUrl = padURL;
 	}
-	
+
 	@Override
-	public void init() {
-		super.init();
-		loadFrom(new ResourceLocation("webdisplays", "gui/seturl.json"));
-		tfURL.setText(screenURL);
+	protected void init() {
+		int cx = width / 2;
+
+		urlBox = new EditBox(font, cx - 150, height / 2 - 20, 300, 20, Component.translatable("gui.webdisplays.set_url.url"));
+		urlBox.setMaxLength(4096);
+		urlBox.setValue(lastUrl == null ? "" : lastUrl);
+		addRenderableWidget(urlBox);
+		setFocused(urlBox);
+
+		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> apply()).bounds(cx - 100, height / 2 + 10, 90, 20).build());
+		addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).bounds(cx + 10, height / 2 + 10, 90, 20).build());
 	}
-	
-	@Override
-	protected void addLoadCustomVariables(Map<String, Double> vars) {
-		vars.put("isPad", isPad ? 1.0 : 0.0);
+
+	private void apply() {
+		String url = urlBox.getValue().trim();
+
+		if (pad != null)
+			applyToPad(url);
+		else
+			applyToScreen(url);
+
+		onClose();
 	}
-	
-	protected UUID getUUID() {
-		if (stack == null || !(stack.getItem() instanceof ItemMinePad2))
-			throw new RuntimeException("Get UUID is being called for a non-minepad UI");
-		if (!stack.hasTag() || !stack.getTag().contains("PadID"))
-			stack.getOrCreateTag().putUUID("PadID", UUID.randomUUID());
-		
-		return stack.getTag().getUUID("PadID");
+
+	private void applyToScreen(String url) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null)
+			return;
+
+		ScreenBlockEntity be = getScreenBE(data.pos.toBlock());
+		if (be == null)
+			return;
+
+		WDPackets.sendToServer(C2SMessageScreenCtrl.setURL(be, data.side, url, data.isRemote ? data.remoteLocation : null));
 	}
-	
-	@GuiSubscribe
-	public void onButtonClicked(Button.ClickEvent ev) {
-		if (ev.getSource() == btnCancel)
-			minecraft.setScreen(null);
-		else if (ev.getSource() == btnOk)
-			validate(tfURL.getText());
-		else if (ev.getSource() == btnShutDown) {
-			if (isPad) {
-				WDNetworkRegistry.INSTANCE.sendToServer(new C2SMessageMinepadUrl(
-						getUUID(),
-						""
-				));
-				stack.getTag().remove("PadID");
-			}
-			
-			minecraft.setScreen(null);
+
+	private void applyToPad(String url) {
+		CompoundTag tag = pad.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+		UUID id = tag.read("PadID", UUIDUtil.CODEC).orElse(null);
+
+		if (id == null) {
+			id = UUID.randomUUID();
+			tag.store("PadID", UUIDUtil.CODEC, id);
 		}
+
+		tag.putString("PadURL", url);
+		pad.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+
+		WDPackets.sendToServer(new C2SMessageMinepadUrl(id, url));
 	}
-	
-	@GuiSubscribe
-	public void onEnterPressed(TextField.EnterPressedEvent ev) {
-		validate(ev.getText());
-	}
-	
-	private void validate(String url) {
-		if (!url.isEmpty()) {
-			
-			try {
-				ScreenBlockEntity.url(url);
-			} catch (IOException e) {
-				throw new RuntimeException(e);
-			}
-			
-			url = Util.addProtocol(url);
-//			url = ((ClientProxy) WebDisplays.PROXY).getMCEF().punycode(url);
-			
-			if (isPad) {
-				UUID uuid = getUUID();
-				WDNetworkRegistry.INSTANCE.sendToServer(new C2SMessageMinepadUrl(uuid, url));
-				stack.getTag().putString("PadURL", url);
-				
-				ClientProxy.PadData pd = ((ClientProxy) WebDisplays.PROXY).getPadByID(uuid);
-				
-				if (pd != null && pd.view != null) {
-					pd.view.loadURL(WebDisplays.applyBlacklist(url));
-				}
-			} else
-				WDNetworkRegistry.INSTANCE.sendToServer(C2SMessageScreenCtrl.setURL(tileEntity, screenSide, url, remoteLocation));
-		}
-		
-		minecraft.setScreen(null);
-	}
-	
+
 	@Override
-	public boolean isForBlock(BlockPos bp, BlockSide side) {
-		return (remoteLocation != null && remoteLocation.equalsBlockPos(bp)) || (bp.equals(tileEntity.getBlockPos()) && side == screenSide);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		super.extractRenderState(graphics, mouseX, mouseY, a);
+		graphics.centeredText(font, TITLE, width / 2, height / 2 - 40, 0xFFFFFF);
 	}
-	
+
+	@Override
+	public boolean isForBlock(BlockPos bp, BlockSide bs) {
+		return data != null && data.pos.toBlock().equals(bp) && data.side == bs;
+	}
 }

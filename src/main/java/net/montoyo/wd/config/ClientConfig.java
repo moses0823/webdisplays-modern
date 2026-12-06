@@ -1,7 +1,5 @@
 package net.montoyo.wd.config;
 
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.config.annoconfg.AnnoCFG;
 import net.montoyo.wd.config.annoconfg.annotation.format.*;
@@ -9,10 +7,10 @@ import net.montoyo.wd.config.annoconfg.annotation.value.Default;
 import net.montoyo.wd.config.annoconfg.annotation.value.DoubleRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.IntRange;
 
-@Config(type = ModConfig.Type.CLIENT)
+@Config(type = Config.Type.CLIENT)
 public class ClientConfig {
 	@SuppressWarnings("unused")
-	private static final AnnoCFG CFG = new AnnoCFG(FMLJavaModLoadingContext.get().getModEventBus(), ClientConfig.class);
+	private static final AnnoCFG CFG = new AnnoCFG(ClientConfig.class);
 	public static void init() {
 		// loads the class
 	}

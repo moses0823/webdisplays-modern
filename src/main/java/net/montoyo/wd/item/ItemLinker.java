@@ -5,18 +5,20 @@
 package net.montoyo.wd.item;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.block.ScreenBlock;
 import net.montoyo.wd.core.IPeripheral;
 import net.montoyo.wd.core.ScreenRights;
+import net.montoyo.wd.core.WDAdvancements;
 import net.montoyo.wd.entity.ScreenData;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.utilities.data.BlockSide;
@@ -24,15 +26,16 @@ import net.montoyo.wd.utilities.Multiblock;
 import net.montoyo.wd.utilities.serialization.Util;
 import net.montoyo.wd.utilities.math.Vector3i;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class ItemLinker extends Item implements WDItem {
     public ItemLinker(Properties properties) {
-        super(properties
-                        .stacksTo(1)
-//            .tab(WebDisplays.CREATIVE_TAB)
-        );
+        super(properties.stacksTo(1));
+    }
+
+    private static CompoundTag tagOf(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
     }
 
     @Override
@@ -41,44 +44,42 @@ public class ItemLinker extends Item implements WDItem {
             return InteractionResult.SUCCESS;
 
         ItemStack stack = context.getPlayer().getItemInHand(context.getHand());
-        CompoundTag tag = stack.getTag();
+        CompoundTag tag = tagOf(stack);
 
-        if (tag != null) {
-            if (tag.contains("ScreenX") && tag.contains("ScreenY") && tag.contains("ScreenZ") && tag.contains("ScreenSide")) {
-                BlockState state = context.getLevel().getBlockState(context.getClickedPos());
-                IPeripheral target;
+        if (tag.contains("ScreenX") && tag.contains("ScreenY") && tag.contains("ScreenZ") && tag.contains("ScreenSide")) {
+            BlockState state = context.getLevel().getBlockState(context.getClickedPos());
+            IPeripheral target;
 
-                if (state.getBlock() instanceof IPeripheral)
-                    target = (IPeripheral) state.getBlock();
-                else {
-                    BlockEntity te = context.getLevel().getBlockEntity(context.getClickedPos());
-                    if (te == null || !(te instanceof IPeripheral)) {
-                        if (context.getPlayer().isShiftKeyDown()) {
-                            Util.toast(context.getPlayer(), ChatFormatting.GOLD, "linkAbort");
-                            stack.setTag(null);
-                        } else
-                            Util.toast(context.getPlayer(), "peripheral");
+            if (state.getBlock() instanceof IPeripheral peripheral)
+                target = peripheral;
+            else {
+                BlockEntity te = context.getLevel().getBlockEntity(context.getClickedPos());
+                if (!(te instanceof IPeripheral)) {
+                    if (context.getPlayer().isShiftKeyDown()) {
+                        Util.toast(context.getPlayer(), ChatFormatting.GOLD, "linkAbort");
+                        stack.remove(DataComponents.CUSTOM_DATA);
+                    } else
+                        Util.toast(context.getPlayer(), "peripheral");
 
-                        return InteractionResult.SUCCESS;
-                    }
-
-                    target = (IPeripheral) te;
+                    return InteractionResult.SUCCESS;
                 }
 
-                Vector3i tePos = new Vector3i(tag.getInt("ScreenX"), tag.getInt("ScreenY"), tag.getInt("ScreenZ"));
-                BlockSide scrSide = BlockSide.values()[tag.getByte("ScreenSide")];
-
-                if (target.connect(context.getLevel(), context.getClickedPos(), state, tePos, scrSide)) {
-                    Util.toast(context.getPlayer(), ChatFormatting.AQUA, "linked");
-
-                    if (context.getPlayer() instanceof ServerPlayer)
-                        WebDisplays.INSTANCE.criterionLinkPeripheral.trigger(((ServerPlayer) context.getPlayer()).getAdvancements());
-                } else
-                    Util.toast(context.getPlayer(), "linkError");
-
-                stack.setTag(null);
-                return InteractionResult.SUCCESS;
+                target = (IPeripheral) te;
             }
+
+            Vector3i tePos = new Vector3i(tag.getIntOr("ScreenX", 0), tag.getIntOr("ScreenY", 0), tag.getIntOr("ScreenZ", 0));
+            BlockSide scrSide = BlockSide.values()[tag.getByteOr("ScreenSide", (byte) 0)];
+
+            if (target.connect(context.getLevel(), context.getClickedPos(), state, tePos, scrSide)) {
+                Util.toast(context.getPlayer(), ChatFormatting.AQUA, "linked");
+
+                if (context.getPlayer() instanceof ServerPlayer sp)
+                    WDAdvancements.award(sp, WDAdvancements.LINK_PERIPHERAL);
+            } else
+                Util.toast(context.getPlayer(), "linkError");
+
+            stack.remove(DataComponents.CUSTOM_DATA);
+            return InteractionResult.SUCCESS;
         }
 
         if (!(context.getLevel().getBlockState(context.getClickedPos()).getBlock() instanceof ScreenBlock)) {
@@ -91,24 +92,24 @@ public class ItemLinker extends Item implements WDItem {
         Multiblock.findOrigin(context.getLevel(), pos, side, null);
 
         BlockEntity te = context.getLevel().getBlockEntity(pos.toBlock());
-        if (te == null || !(te instanceof ScreenBlockEntity)) {
+        if (!(te instanceof ScreenBlockEntity sbe)) {
             Util.toast(context.getPlayer(), "turnOn");
             return InteractionResult.SUCCESS;
         }
 
-        ScreenData scr = ((ScreenBlockEntity) te).getScreen(side);
-        if(scr == null)
+        ScreenData scr = sbe.getScreen(side);
+        if (scr == null)
             Util.toast(context.getPlayer(), "turnOn");
         else if ((scr.rightsFor(context.getPlayer()) & ScreenRights.MANAGE_UPGRADES) == 0)
             Util.toast(context.getPlayer(), "restrictions");
         else {
-            tag = new CompoundTag();
-            tag.putInt("ScreenX", pos.x);
-            tag.putInt("ScreenY", pos.y);
-            tag.putInt("ScreenZ", pos.z);
-            tag.putByte("ScreenSide", (byte) side.ordinal());
+            CompoundTag newTag = new CompoundTag();
+            newTag.putInt("ScreenX", pos.x);
+            newTag.putInt("ScreenY", pos.y);
+            newTag.putInt("ScreenZ", pos.z);
+            newTag.putByte("ScreenSide", (byte) side.ordinal());
 
-            stack.setTag(tag);
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(newTag));
             Util.toast(context.getPlayer(), ChatFormatting.AQUA, "screenSet2");
         }
 
@@ -117,7 +118,7 @@ public class ItemLinker extends Item implements WDItem {
 
     @Nullable
     @Override
-    public String getWikiName(@Nonnull ItemStack is) {
+    public String getWikiName(@NotNull ItemStack is) {
         return is.getItem().getName(is).getString();
     }
 }

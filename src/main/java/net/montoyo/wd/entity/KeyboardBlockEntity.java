@@ -9,25 +9,23 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Ocelot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.core.ScreenRights;
 import net.montoyo.wd.data.KeyboardData;
-import net.montoyo.wd.registry.TileRegistry;
 import net.montoyo.wd.utilities.serialization.Util;
 
 public class KeyboardBlockEntity extends AbstractPeripheralBlockEntity {
     private static final String RANDOM_CHARS = "AZERTYUIOPQSDFGHJKLMWXCVBNazertyuiopqsdfghjklmwxcvbn0123456789"; //Yes I have an AZERTY keyboard, u care?
 
     public KeyboardBlockEntity(BlockPos arg2, BlockState arg3) {
-        super(TileRegistry.KEYBOARD.get(), arg2, arg3);
+        super(net.montoyo.wd.registry.WDRegistries.KEYBOARD_BLOCK_ENTITY, arg2, arg3);
     }
 
     @Override
     public InteractionResult onRightClick(Player player, InteractionHand hand) {
-        if(level.isClientSide)
+        if(level.isClientSide())
             return InteractionResult.SUCCESS;
 
         if(!isScreenChunkLoaded()) {
@@ -70,9 +68,11 @@ public class KeyboardBlockEntity extends AbstractPeripheralBlockEntity {
                 char rnd = RANDOM_CHARS.charAt((int) (Math.random() * ((double) RANDOM_CHARS.length())));
                 tes.type(screenSide, "t" + rnd, getBlockPos());
 
-                Player owner = level.getPlayerByUUID(scr.owner.uuid);
-                if(owner instanceof ServerPlayer && ent instanceof Ocelot)
-                    WebDisplays.INSTANCE.criterionKeyboardCat.trigger(((ServerPlayer) owner).getAdvancements());
+                if (scr.owner != null) {
+                    Player owner = level.getPlayerByUUID(scr.owner.uuid);
+                    if (owner instanceof ServerPlayer sp)
+                        net.montoyo.wd.core.WDAdvancements.award(sp, net.montoyo.wd.core.WDAdvancements.KEYBOARD_CAT);
+                }
             }
         }
     }

@@ -1,7 +1,5 @@
 package net.montoyo.wd.config;
 
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.config.annoconfg.AnnoCFG;
 import net.montoyo.wd.config.annoconfg.annotation.format.*;
@@ -10,10 +8,10 @@ import net.montoyo.wd.config.annoconfg.annotation.value.IntRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.LongRange;
 
 @SuppressWarnings("DefaultAnnotationParam")
-@Config(type = ModConfig.Type.COMMON)
+@Config(type = Config.Type.COMMON)
 public class CommonConfig {
 	@SuppressWarnings("unused")
-	private static final AnnoCFG CFG = new AnnoCFG(FMLJavaModLoadingContext.get().getModEventBus(), CommonConfig.class);
+	private static final AnnoCFG CFG = new AnnoCFG(CommonConfig.class);
 
 	public static void init() {
 		// loads the class

@@ -9,6 +9,14 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class BufferUtils {
+	public static void writeItemStack(FriendlyByteBuf buf, net.minecraft.world.item.ItemStack is) {
+		net.minecraft.world.item.ItemStack.STREAM_CODEC.encode((net.minecraft.network.RegistryFriendlyByteBuf) buf, is);
+	}
+
+	public static net.minecraft.world.item.ItemStack readItemStack(FriendlyByteBuf buf) {
+		return net.minecraft.world.item.ItemStack.STREAM_CODEC.decode((net.minecraft.network.RegistryFriendlyByteBuf) buf);
+	}
+
 	public static void writeUShort(FriendlyByteBuf buf, int v) {
 		short s = (short) (v + Short.MIN_VALUE);
 		buf.writeByte((byte) (s & 0xFF));

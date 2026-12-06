@@ -4,8 +4,8 @@
 
 package net.montoyo.wd.utilities;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import java.net.MalformedURLException;
 import java.net.URL;
 
@@ -65,7 +65,7 @@ public enum VideoType {
     }
 
     @Nullable
-    public static VideoType getTypeFromURL(@Nonnull URL url) {
+    public static VideoType getTypeFromURL(@NotNull URL url) {
         String loHost = url.getHost().toLowerCase();
         if (loHost.equals("youtu.be"))
             return url.getPath().length() > 1 ? YOUTUBE : null;
@@ -83,7 +83,7 @@ public enum VideoType {
     }
 
     @Nullable
-    public static VideoType getTypeFromURL(@Nonnull String url) {
+    public static VideoType getTypeFromURL(@NotNull String url) {
         try {
             return getTypeFromURL(new URL(url));
         } catch (MalformedURLException ex) {
@@ -91,8 +91,8 @@ public enum VideoType {
         }
     }
 
-    @Nonnull
-    public String getVideoIDFromURL(@Nonnull URL url) {
+    @NotNull
+    public String getVideoIDFromURL(@NotNull URL url) {
         if (this == YOUTUBE) {
             if (url.getHost().equalsIgnoreCase("youtu.be"))
                 return url.getPath().substring(1);
@@ -108,8 +108,8 @@ public enum VideoType {
         return "";
     }
 
-    @Nonnull
-    public String getURLFromID(@Nonnull String vid, boolean autoplay) {
+    @NotNull
+    public String getURLFromID(@NotNull String vid, boolean autoplay) {
         String format;
         if (this == YOUTUBE)
             format = autoplay ? "https://www.youtube.com/watch?v=%s&autoplay=1" : "https://www.youtube.com/watch?v=%s";
@@ -122,7 +122,7 @@ public enum VideoType {
     }
 
     // TODO: timestamp stuff
-    @Nonnull
+    @NotNull
     public String getVolumeJSQuery(int volInt, int volFrac) {
         return volume.apply(volInt + "." + volFrac);
     }

@@ -1,189 +1,136 @@
 /*
  * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port of the screen renderer: draws each side's browser texture as a quad
+ * using the new SubmitNodeCollector based block entity render pipeline.
  */
 
 package net.montoyo.wd.client.renderers;
 
-import com.cinemamod.mcef.MCEFBrowser;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.montoyo.wd.WebDisplays;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.entity.ScreenData;
-import net.montoyo.wd.utilities.math.Vector3f;
-import net.montoyo.wd.utilities.math.Vector3i;
-import org.jetbrains.annotations.NotNull;
+import net.montoyo.wd.utilities.data.BlockSide;
+import net.montoyo.wd.utilities.data.Rotation;
 
-import static com.mojang.math.Axis.*;
+import java.util.ArrayList;
+import java.util.List;
 
-public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity> {
-	public ScreenRenderer() {
+public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, ScreenRenderer.ScreenRenderState> {
+
+	public static class ScreenInfo {
+		public Identifier texture;
+		public BlockSide side;
+		public int sizeX;
+		public int sizeY;
+		public Rotation rotation;
+		public int light;
 	}
-	
-	public static class ScreenRendererProvider implements BlockEntityRendererProvider<ScreenBlockEntity> {
-		@Override
-		public @NotNull BlockEntityRenderer<ScreenBlockEntity> create(@NotNull Context arg) {
-			return new ScreenRenderer();
-		}
+
+	public static class ScreenRenderState extends BlockEntityRenderState {
+		public final List<ScreenInfo> screens = new ArrayList<>();
 	}
-	
-	private final Vector3f mid = new Vector3f();
-	private final Vector3i tmpi = new Vector3i();
-	private final Vector3f tmpf = new Vector3f();
-	
+
+	public ScreenRenderer(net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context ctx) {
+	}
+
 	@Override
-	public void render(ScreenBlockEntity te, float partialTick, @NotNull PoseStack poseStack, @NotNull MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-		if (!te.isLoaded())
-			return;
+	public ScreenRenderState createRenderState() {
+		return new ScreenRenderState();
+	}
 
-		//Disable lighting
-//		RenderSystem.enableTexture();
-//      RenderSystem.disableCull();
-		RenderSystem.disableBlend();
-		
-		for (int i = 0; i < te.screenCount(); i++) {
-			ScreenData scr = te.getScreen(i);
-			if (scr.browser == null) {
-				double dist = WebDisplays.PROXY.distanceTo(te, Minecraft.getInstance().getEntityRenderDispatcher().camera.getPosition());
-				if (dist <= WebDisplays.INSTANCE.loadDistance2 * 16)
-					scr.createBrowser(te, true);
-				else continue;
-			}
-			
-			// TODO: manually backface cull the screens
-			
-			tmpi.set(scr.side.right);
-			tmpi.mul(scr.size.x);
-			tmpi.addMul(scr.side.up, scr.size.y);
-			tmpf.set(tmpi);
-			mid.set(0.5, 0.5, 0.5);
-			mid.addMul(tmpf, 0.5f);
-			tmpf.set(scr.side.left);
-			mid.addMul(tmpf, 0.5f);
-			tmpf.set(scr.side.down);
-			mid.addMul(tmpf, 0.5f);
-			
-			poseStack.pushPose();
-			poseStack.translate(mid.x, mid.y, mid.z);
-			
-			switch (scr.side) {
-				case BOTTOM:
-					poseStack.mulPose(XP.rotation(90.f + 49.8f));
-					break;
-				
-				case TOP:
-					poseStack.mulPose(XN.rotation(90.f + 49.8f));
-					break;
-				
-				case NORTH:
-					poseStack.mulPose(YN.rotationDegrees(180.f));
-					break;
-				
-				case SOUTH:
-					break;
-				
-				case WEST:
-					poseStack.mulPose(YN.rotationDegrees(90.f));
-					break;
-				
-				case EAST:
-					poseStack.mulPose(YP.rotationDegrees(90.f));
-					break;
-			}
-			
-			if (scr.doTurnOnAnim) {
-				long lt = System.currentTimeMillis() - scr.turnOnTime;
-				float ft = ((float) lt) / 100.0f;
-				
-				if (ft >= 1.0f) {
-					ft = 1.0f;
-					scr.doTurnOnAnim = false;
-				}
-				
-				poseStack.scale(ft, ft, 1.0f);
-			}
-			
-			if (!scr.rotation.isNull)
-				poseStack.mulPose(ZP.rotationDegrees(scr.rotation.angle));
-			
-			float sw = ((float) scr.size.x) * 0.5f - 2.f / 16.f;
-			float sh = ((float) scr.size.y) * 0.5f - 2.f / 16.f;
-			
-			if (scr.rotation.isVertical) {
-				float tmp = sw;
-				sw = sh;
-				sh = tmp;
-			}
-			
-			Tesselator tesselator = Tesselator.getInstance();
-			BufferBuilder builder = tesselator.getBuilder();
-			//TODO: don't use tesselator
-			RenderSystem.enableDepthTest();
-			RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-			RenderSystem._setShaderTexture(0, ((MCEFBrowser) scr.browser).getRenderer().getTextureID());
-			RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-			builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-			builder.vertex(poseStack.last().pose(), -sw, -sh, 0.505f).uv(0.f, 1.f).color(1.f, 1.f, 1.f, 1.f).endVertex();
-			builder.vertex(poseStack.last().pose(), sw, -sh, 0.505f).uv(1.f, 1.f).color(1.f, 1.f, 1.f, 1.f).endVertex();
-			builder.vertex(poseStack.last().pose(), sw, sh, 0.505f).uv(1.f, 0.f).color(1.f, 1.f, 1.f, 1.f).endVertex();
-			builder.vertex(poseStack.last().pose(), -sw, sh, 0.505f).uv(0.f, 0.f).color(1.f, 1.f, 1.f, 1.f).endVertex();
-			tesselator.end();//Minecraft does shit with mah texture otherwise...
-			RenderSystem.disableDepthTest();
-			
-			// TODO: it'd be neat to draw a mouse cursor on the screen
-//			// debug hit2pixels
-//			HitResult result = Minecraft.getInstance().hitResult;
-//			VertexConsumer consumer = bufferSource.getBuffer(RenderType.lines());
-//			poseStack.translate(-sw, -sh, 0);
-//			if (result instanceof BlockHitResult hit) {
-//				BlockPos bpos = hit.getBlockPos();
-//
-//				Vector3i pos = new Vector3i(hit.getBlockPos());
-//				float hitX = ((float) result.getLocation().x) - (float) te.getBlockPos().getX();
-//				float hitY = ((float) result.getLocation().y) - (float) te.getBlockPos().getY();
-//				float hitZ = ((float) result.getLocation().z) - (float) te.getBlockPos().getZ();
-//				Vector2i tmp = new Vector2i();
-//
-//				if (BlockScreen.hit2pixels(scr.side, bpos, pos, scr, hitX, hitY, hitZ, tmp)) {
-//					float x = tmp.x / (float) scr.resolution.x * scr.size.x;
-//					float y = tmp.y / (float) scr.resolution.y * scr.size.y;
-//					y = scr.size.y - y;
-//
-//					x /= scr.size.x;
-//					y /= scr.size.y;
-//					x *= sw * 2;
-//					y *= sh * 2;
-//
-//					LevelRenderer.renderLineBox(
-//							poseStack,
-//							consumer, new AABB(
-//									x - 0.01, y - 0.01, 0.5 - 0.01,
-//									x + 0.01, y + 0.01, 0.5 + 0.01
-//							),
-//							1f, 0, 0, 1f
-//					);
-//				}
-//			}
-			
-			poseStack.popPose();
+	@Override
+	public void extractRenderState(ScreenBlockEntity be, ScreenRenderState state, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
+		BlockEntityRenderState.extractBase(be, state, breakProgress);
+		state.screens.clear();
+
+		int count = be.screenCount();
+
+		for (int i = 0; i < count; i++) {
+			ScreenData scr = be.getScreen(i);
+
+			if (scr == null || scr.browser == null || scr.browser.getTextureId() == null)
+				continue;
+
+			ScreenInfo info = new ScreenInfo();
+			info.texture = scr.browser.getTextureId();
+			info.side = scr.side;
+			info.sizeX = scr.size.x;
+			info.sizeY = scr.size.y;
+			info.rotation = scr.rotation;
+			info.light = state.lightCoords;
+			state.screens.add(info);
 		}
+	}
 
+	@Override
+	public void submit(ScreenRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		for (ScreenInfo info : state.screens)
+			submitScreen(info, poseStack, collector);
+	}
 
-//        //Bounding box debugging
-//        poseStack.pushPose();
-//        poseStack.translate(-te.getBlockPos().getX(), -te.getBlockPos().getY(), -te.getBlockPos().getZ());
-//        LevelRenderer.renderLineBox(
-//                poseStack, bufferSource.getBuffer(RenderType.LINES),
-//                te.getRenderBoundingBox(), 1, 1, 1, 1f
-//        );
-//        poseStack.popPose();
-		
-		//Re-enable lighting
-//        RenderSystem.enableCull();
+	private void submitScreen(ScreenInfo info, PoseStack poseStack, SubmitNodeCollector collector) {
+		RenderType type = RenderTypes.entityTranslucent(info.texture);
+
+		collector.submitCustomGeometry(poseStack, type, (pose, buffer) -> {
+			float[] base = baseCorner(info.side);
+			float bx = base[0] + info.side.forward.x * 0.01f;
+			float by = base[1] + info.side.forward.y * 0.01f;
+			float bz = base[2] + info.side.forward.z * 0.01f;
+
+			float rx = info.side.right.x * info.sizeX;
+			float ry = info.side.right.y * info.sizeX;
+			float rz = info.side.right.z * info.sizeX;
+
+			float ux = info.side.up.x * info.sizeY;
+			float uy = info.side.up.y * info.sizeY;
+			float uz = info.side.up.z * info.sizeY;
+
+			// Front face
+			vertex(buffer, pose, bx, by, bz, uv(info.rotation, 0.0f, 1.0f), info.light);
+			vertex(buffer, pose, bx + rx, by + ry, bz + rz, uv(info.rotation, 1.0f, 1.0f), info.light);
+			vertex(buffer, pose, bx + rx + ux, by + ry + uy, bz + rz + uz, uv(info.rotation, 1.0f, 0.0f), info.light);
+			vertex(buffer, pose, bx + ux, by + uy, bz + uz, uv(info.rotation, 0.0f, 0.0f), info.light);
+
+			// Back face (in case culling is enabled for this render type)
+			vertex(buffer, pose, bx + ux, by + uy, bz + uz, uv(info.rotation, 0.0f, 0.0f), info.light);
+			vertex(buffer, pose, bx + rx + ux, by + ry + uy, bz + rz + uz, uv(info.rotation, 1.0f, 0.0f), info.light);
+			vertex(buffer, pose, bx + rx, by + ry, bz + rz, uv(info.rotation, 1.0f, 1.0f), info.light);
+			vertex(buffer, pose, bx, by, bz, uv(info.rotation, 0.0f, 1.0f), info.light);
+		});
+	}
+
+	private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z, float[] uv, int light) {
+		buffer.addVertex(pose, x, y, z).setColor(0xFFFFFFFF).setUv(uv[0], uv[1]).setLight(light);
+	}
+
+	private static float[] uv(Rotation rot, float u, float v) {
+		return switch (rot) {
+			case ROT_90 -> new float[]{v, 1.0f - u};
+			case ROT_180 -> new float[]{1.0f - u, 1.0f - v};
+			case ROT_270 -> new float[]{1.0f - v, u};
+			default -> new float[]{u, v};
+		};
+	}
+
+	private static float[] baseCorner(BlockSide side) {
+		return switch (side) {
+			case NORTH -> new float[]{1.0f, 0.0f, 0.0f};
+			case SOUTH -> new float[]{0.0f, 0.0f, 1.0f};
+			case WEST -> new float[]{0.0f, 0.0f, 0.0f};
+			case EAST -> new float[]{1.0f, 0.0f, 1.0f};
+			case TOP -> new float[]{0.0f, 1.0f, 1.0f};
+			case BOTTOM -> new float[]{0.0f, 0.0f, 1.0f};
+		};
 	}
 }

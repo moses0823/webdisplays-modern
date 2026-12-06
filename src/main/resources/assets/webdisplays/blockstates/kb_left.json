@@ -1,10 +1,52 @@
 {
-  "forge_marker": 1,
-  "uvlock": false,
   "variants": {
-    "facing=north,type=default_peripheral_keyboard": { "model": "webdisplays:block/kb_left"             },
-    "facing=east,type=default_peripheral_keyboard": { "model": "webdisplays:block/kb_left", "y": 90.0  },
-    "facing=south,type=default_peripheral_keyboard": { "model": "webdisplays:block/kb_left", "y": 180.0 },
-    "facing=west,type=default_peripheral_keyboard": { "model": "webdisplays:block/kb_left", "y": 270.0 }
+    "type=keyboard,facing=north": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=keyboard,facing=east": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=keyboard,facing=south": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=keyboard,facing=west": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=remotectrl,facing=north": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=remotectrl,facing=east": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=remotectrl,facing=south": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=remotectrl,facing=west": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=redstonectrl,facing=north": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=redstonectrl,facing=east": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=redstonectrl,facing=south": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=redstonectrl,facing=west": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=server,facing=north": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=server,facing=east": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=server,facing=south": {
+      "model": "webdisplays:block/kb_left"
+    },
+    "type=server,facing=west": {
+      "model": "webdisplays:block/kb_left"
+    }
   }
 }

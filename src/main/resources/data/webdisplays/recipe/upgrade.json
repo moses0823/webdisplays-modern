@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " Q ",
+    "QEQ",
+    " Q "
+  ],
+  "key": {
+    "Q": "minecraft:quartz",
+    "E": "webdisplays:craftcomp_extcard"
+  },
+  "result": {
+    "id": "webdisplays:craftcomp_upgrade"
+  }
+}

@@ -1,219 +1,261 @@
+/*
+ * Copyright (C) 2019 BARBOTIN Nicolas
+ *
+ * Rewritten for Fabric: the annotation driven config is now backed by a plain JSON file
+ * instead of ForgeConfigSpec, so the config classes themselves stay unchanged.
+ */
+
 package net.montoyo.wd.config.annoconfg;
 
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
-import net.montoyo.wd.config.annoconfg.annotation.format.*;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import net.fabricmc.loader.api.FabricLoader;
+import net.montoyo.wd.config.annoconfg.annotation.format.CFGSegment;
+import net.montoyo.wd.config.annoconfg.annotation.format.Comment;
+import net.montoyo.wd.config.annoconfg.annotation.format.Config;
+import net.montoyo.wd.config.annoconfg.annotation.format.Name;
+import net.montoyo.wd.config.annoconfg.annotation.format.Skip;
 import net.montoyo.wd.config.annoconfg.annotation.value.Default;
 import net.montoyo.wd.config.annoconfg.annotation.value.DoubleRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.IntRange;
 import net.montoyo.wd.config.annoconfg.annotation.value.LongRange;
-import net.montoyo.wd.config.annoconfg.handle.UnsafeHandle;
-import net.montoyo.wd.config.annoconfg.util.EnumType;
+import net.montoyo.wd.utilities.Log;
 
-import java.lang.reflect.AnnotatedElement;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.function.Supplier;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class AnnoCFG {
-	private ForgeConfigSpec mySpec;
-	
-	private final HashMap<String, ConfigEntry> handles = new HashMap<>();
-	
-	private static final ArrayList<AnnoCFG> configs = new ArrayList<>();
-	private final Method postInit;
-	
-	public AnnoCFG(IEventBus bus, Class<?> clazz) {
-		bus.addListener(this::onConfigChange);
-		ForgeConfigSpec.Builder configBuilder = new ForgeConfigSpec.Builder();
-		setup("", configBuilder, clazz);
-		configs.add(this);
-		
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	private static final List<AnnoCFG> CONFIGS = new ArrayList<>();
+
+	private final Class<?> owner;
+	private final Map<String, Field> fields = new LinkedHashMap<>();
+	private final Map<String, JsonElement> defaults = new LinkedHashMap<>();
+	private final Map<String, List<String>> comments = new LinkedHashMap<>();
+	private JsonObject loaded = new JsonObject();
+	private Path file;
+	private final Method postLoad;
+
+	public AnnoCFG(Class<?> clazz) {
+		owner = clazz;
+
 		Method m = null;
 		try {
 			m = clazz.getDeclaredMethod("postLoad");
+			m.setAccessible(true);
 		} catch (Throwable ignored) {
 		}
-		postInit = m;
-		
-		Config configDescriptor = clazz.getAnnotation(Config.class);
-		if (configDescriptor != null) {
-			String pth = configDescriptor.path();
-			if (!pth.isEmpty()) pth = pth + "/";
-			switch (configDescriptor.type()) {
-				case SERVER -> create(ModConfig.Type.SERVER, pth + ModLoadingContext.get().getActiveNamespace() + "_server.toml");
-				case CLIENT -> create(ModConfig.Type.CLIENT, pth + ModLoadingContext.get().getActiveNamespace() + "_client.toml");
-				case COMMON -> create(ModConfig.Type.COMMON, pth + ModLoadingContext.get().getActiveNamespace() + "_common.toml");
-				default -> throw new RuntimeException("wat");
-			}
-		}
+		postLoad = m;
+
+		Config descriptor = clazz.getAnnotation(Config.class);
+		String pth = descriptor != null ? descriptor.path() : "";
+		if (!pth.isEmpty() && !pth.endsWith("/")) pth += "/";
+		String typeName = descriptor != null ? descriptor.type().name().toLowerCase() : "common";
+		file = FabricLoader.getInstance().getConfigDir().resolve(pth + "webdisplays_" + typeName + ".json");
+
+		collect("", clazz);
+		load();
+		CONFIGS.add(this);
 	}
-	
-	protected void setupCommentsAndTranslations(AnnotatedElement element, ForgeConfigSpec.Builder builder, String... additionalLines) {
-		Translation translation = element.getAnnotation(Translation.class);
-		Comment comment = element.getAnnotation(Comment.class);
-		
-		StringBuilder builder1 = new StringBuilder();
-		if (comment != null) {
-			for (int i = 0; i < comment.value().length; i++) {
-				String s = comment.value()[i];
-				builder1.append(s);
-				if (i != comment.value().length - 1)
-					builder1.append("\n");
-			}
-		}
-		for (String additionalLine : additionalLines) builder1.append(additionalLine);
-		if (!builder1.isEmpty())
-			builder.comment(builder1.toString());
-		
-		if (translation != null)
-			builder.translation(translation.value());
+
+	public static void reloadAll() {
+		for (AnnoCFG cfg : CONFIGS) cfg.load();
 	}
-	
-	public void setup(String dir, ForgeConfigSpec.Builder builder, Class<?> clazz) {
-		if (dir.startsWith(".")) dir = dir.substring(1);
-		
+
+	private void collect(String prefix, Class<?> clazz) {
 		for (Field field : clazz.getFields()) {
-			if (field.canAccess(null)) {
-				Skip skip = field.getAnnotation(Skip.class);
-				if (skip != null) continue;
-				
-				Name name = field.getAnnotation(Name.class);
-				
-				String nameStr = field.getName();
-				if (name != null) nameStr = name.value();
-				
-				setupCommentsAndTranslations(field, builder);
-				
-				Supplier<?> value;
-				
-				Default defaultValue = field.getAnnotation(Default.class);
-				try {
-					switch (EnumType.forClass(field.getType())) {
-						case INT -> {
-							IntRange range = field.getAnnotation(IntRange.class);
-							int v = defaultValue.valueI();
-							if (range != null) {
-								int min = range.minV();
-								int max = range.maxV();
-								
-								value = builder.defineInRange(nameStr, v, min, max);
-							} else {
-								value = builder.define(nameStr, v);
-							}
-						}
-						case LONG -> {
-							LongRange range = field.getAnnotation(LongRange.class);
-							long v = defaultValue.valueL();
-							if (range != null) {
-								long min = range.minV();
-								long max = range.maxV();
-								
-								value = builder.defineInRange(nameStr, v, min, max);
-							} else {
-								value = builder.define(nameStr, v);
-							}
-						}
-						case DOUBLE -> {
-							DoubleRange range = field.getAnnotation(DoubleRange.class);
-							double v = defaultValue.valueD();
-							if (range != null) {
-								double min = range.minV();
-								double max = range.maxV();
-								
-								value = builder.defineInRange(nameStr, v, min, max);
-							} else {
-								value = builder.define(nameStr, v);
-							}
-						}
-						case BOOLEAN -> {
-							boolean b = defaultValue.valueBoolean();
-							value = builder.define(nameStr, b);
-						}
-						case OTHER -> {
-							Class<?> fieldType = field.getType();
-							if (fieldType.equals(String[].class)) {
-								Supplier<String> sup = builder.define(nameStr, defaultValue.valueStr());
-								value = () -> {
-									String v = sup.get();
-									return v.split(",");
-								};
-							} else if (fieldType.equals(String.class)) {
-								value = builder.define(nameStr, defaultValue.valueStr());
-							} else
-								throw new RuntimeException("NYI " + field.getType());
-						}
-						default -> throw new RuntimeException("NYI " + field.getType());
-					}
-				} catch (NullPointerException npe) {
-					String inf = "";
-					if (npe.getMessage().contains("\"value.Default\""))
-						inf = " this is likely due to a missing default.";
-					throw new RuntimeException("A null pointer occurred on " + field.getName() + inf, npe);
-				}
-				
-				Object o;
-				try {
-					// without this line, this system freaks out due to using theUnsafe
-					//noinspection UnusedAssignment
-					o = field.get(null);
-				} catch (Throwable ignored) {
-				}
-				UnsafeHandle handle = new UnsafeHandle(field);
-				o = handle.get();
-				handle.set(o);
-				
-				//noinspection FunctionalExpressionCanBeFolded
-				handles.put(dir + "." + nameStr, new ConfigEntry(
-						handle, value::get
-				));
-			}
+			if (!Modifier.isStatic(field.getModifiers())) continue;
+			if (field.getAnnotation(Skip.class) != null) continue;
+			if (field.getType() == AnnoCFG.class) continue;
+
+			Name name = field.getAnnotation(Name.class);
+			String key = prefix + (name != null ? name.value() : field.getName());
+			Default def = field.getAnnotation(Default.class);
+			Object value = defaultValue(field, def);
+
+			fields.put(key, field);
+			defaults.put(key, toJson(field.getType(), value));
+
+			Comment comment = field.getAnnotation(Comment.class);
+			if (comment != null) comments.put(key, List.of(comment.value()));
 		}
-		
-		// TODO: check if the nested class is a direct nesting
-		for (Class<?> nestMember : clazz.getClasses()) {
-			if (nestMember == clazz) continue;
-			if (!nestMember.getName().startsWith(clazz.getName())) continue;
-			CFGSegment segment = nestMember.getAnnotation(CFGSegment.class);
-			if (segment == null) {
-				System.out.println(nestMember);
-				throw new RuntimeException("NYI: default name");
-			}
-			String name = segment.value();
-			
-			setupCommentsAndTranslations(nestMember, builder);
-			
-			builder.push(name);
-			setup(dir + "." + name, builder, nestMember);
-			builder.pop();
+
+		for (Class<?> nested : clazz.getClasses()) {
+			if (!nested.getName().startsWith(clazz.getName() + "$")) continue;
+			CFGSegment seg = nested.getAnnotation(CFGSegment.class);
+			if (seg == null) continue;
+			String key = prefix + seg.value();
+			Comment comment = nested.getAnnotation(Comment.class);
+			if (comment != null) comments.put(key + "__comment", List.of(comment.value()));
+			collect(key + ".", nested);
 		}
-		
-		mySpec = builder.build();
 	}
-	
-	public void onConfigChange(ModConfigEvent event) {
-		if (
-				event.getConfig().getSpec().equals(mySpec) ||
-						event.getConfig().getSpec() == mySpec
-		) {
-			for (String s : handles.keySet()) {
-				ConfigEntry entry = handles.get(s);
-				entry.handle.set(entry.supplier.get());
+
+	private static Object defaultValue(Field field, Default def) {
+		Class<?> t = field.getType();
+		if (def == null) {
+			if (t == boolean.class) return false;
+			if (t == int.class) return 0;
+			if (t == long.class) return 0L;
+			if (t == double.class) return 0.0;
+			if (t == float.class) return 0.0f;
+			if (t == String.class) return "";
+			if (t == String[].class) return new String[0];
+			return null;
+		}
+		if (t == boolean.class) return def.valueBoolean();
+		if (t == int.class) return def.valueI();
+		if (t == long.class) return def.valueL();
+		if (t == double.class) return def.valueD();
+		if (t == float.class) return def.valueF();
+		if (t == String.class) return def.valueStr();
+		if (t == String[].class) return def.valueStr().isEmpty() ? new String[0] : def.valueStr().split(",");
+		throw new RuntimeException("Unsupported config type " + t + " for " + field);
+	}
+
+	private static JsonElement toJson(Class<?> type, Object value) {
+		if (type == String[].class) {
+			JsonArray arr = new JsonArray();
+			if (value != null) for (String s : (String[]) value) arr.add(s);
+			return arr;
+		}
+		if (value == null) return new JsonPrimitive("");
+		if (value instanceof Number num) return new JsonPrimitive(num);
+if (value instanceof Boolean bool) return new JsonPrimitive(bool);
+return new JsonPrimitive(value.toString());
+	}
+
+	private void load() {
+		JsonObject onDisk = new JsonObject();
+		if (Files.exists(file)) {
+			try {
+				String txt = Files.readString(file, StandardCharsets.UTF_8);
+				JsonElement el = GSON.fromJson(txt, JsonElement.class);
+				if (el != null && el.isJsonObject()) onDisk = el.getAsJsonObject();
+			} catch (Exception ex) {
+				Log.warningEx("Could not read config file %s, using defaults", ex, file);
 			}
 		}
+
+		JsonObject out = new JsonObject();
+		for (Map.Entry<String, Field> e : fields.entrySet()) {
+			String key = e.getKey();
+			Field field = e.getValue();
+			JsonElement def = defaults.get(key);
+			JsonElement value = readPath(onDisk, key);
+			Object parsed;
+			try {
+				parsed = value != null ? fromJson(field, value) : fromJson(field, def);
+			} catch (Exception ex) {
+				Log.warning("Invalid config value for %s, using default", key);
+				parsed = fromJson(field, def);
+			}
+			parsed = clamp(field, parsed);
+			try {
+				field.set(null, parsed);
+			} catch (IllegalAccessException ex) {
+				Log.errorEx("Could not set config field %s", ex, key);
+			}
+			writePath(out, key, toJson(field.getType(), parsed));
+		}
+
+		// keep comments around in the file
+		for (Map.Entry<String, List<String>> e : comments.entrySet()) {
+			JsonArray arr = new JsonArray();
+			for (String s : e.getValue()) arr.add(s);
+			writePath(out, e.getKey(), arr);
+		}
+
+		loaded = out;
+		save();
+		postLoad();
+	}
+
+	private static JsonElement readPath(JsonObject obj, String dotted) {
+		String[] parts = dotted.split("\\.");
+		JsonElement cur = obj;
+		for (String p : parts) {
+			if (cur == null || !cur.isJsonObject()) return null;
+			cur = cur.getAsJsonObject().get(p);
+		}
+		return cur;
+	}
+
+	private static void writePath(JsonObject obj, String dotted, JsonElement value) {
+		String[] parts = dotted.split("\\.");
+		JsonObject cur = obj;
+		for (int i = 0; i < parts.length - 1; i++) {
+			JsonElement next = cur.get(parts[i]);
+			if (next == null || !next.isJsonObject()) {
+				JsonObject child = new JsonObject();
+				cur.add(parts[i], child);
+				cur = child;
+			} else {
+				cur = next.getAsJsonObject();
+			}
+		}
+		cur.add(parts[parts.length - 1], value);
+	}
+
+	private static Object fromJson(Field field, JsonElement el) {
+		Class<?> t = field.getType();
+		if (t == boolean.class) return el.getAsBoolean();
+		if (t == int.class) return el.getAsInt();
+		if (t == long.class) return el.getAsLong();
+		if (t == double.class) return el.getAsDouble();
+		if (t == float.class) return el.getAsFloat();
+		if (t == String.class) return el.getAsString();
+		if (t == String[].class) {
+			JsonArray arr = el.getAsJsonArray();
+			String[] ret = new String[arr.size()];
+			for (int i = 0; i < ret.length; i++) ret[i] = arr.get(i).getAsString();
+			return ret;
+		}
+		throw new RuntimeException("Unsupported config type " + t);
+	}
+
+	private static Object clamp(Field field, Object value) {
+		if (value instanceof Integer v) {
+			IntRange r = field.getAnnotation(IntRange.class);
+			if (r != null) return Math.max(r.minV(), Math.min(r.maxV(), v));
+		} else if (value instanceof Long v) {
+			LongRange r = field.getAnnotation(LongRange.class);
+			if (r != null) return Math.max(r.minV(), Math.min(r.maxV(), v));
+		} else if (value instanceof Double v) {
+			DoubleRange r = field.getAnnotation(DoubleRange.class);
+			if (r != null) return Math.max(r.minV(), Math.min(r.maxV(), v));
+		}
+		return value;
+	}
+
+	private void save() {
 		try {
-			postInit.invoke(null);
-		} catch (Throwable err) {
-			err.printStackTrace();
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, GSON.toJson(loaded), StandardCharsets.UTF_8);
+		} catch (IOException ex) {
+			Log.errorEx("Could not save config file %s", ex, file);
 		}
 	}
-	
-	public void create(ModConfig.Type type, String file) {
-		ModLoadingContext.get().registerConfig(type, mySpec, file);
+
+	private void postLoad() {
+		if (postLoad == null) return;
+		try {
+			postLoad.invoke(null);
+		} catch (Throwable t) {
+			Log.errorEx("Could not run postLoad for %s", t, owner.getName());
+		}
 	}
 }

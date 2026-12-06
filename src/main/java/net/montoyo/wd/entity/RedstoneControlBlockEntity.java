@@ -6,6 +6,8 @@ package net.montoyo.wd.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -14,7 +16,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.montoyo.wd.core.ScreenRights;
 import net.montoyo.wd.data.RedstoneCtrlData;
-import net.montoyo.wd.registry.TileRegistry;
 import net.montoyo.wd.utilities.serialization.Util;
 
 import java.io.IOException;
@@ -25,29 +26,29 @@ public class RedstoneControlBlockEntity extends AbstractPeripheralBlockEntity {
     private boolean state = false;
 
     public RedstoneControlBlockEntity(BlockPos arg2, BlockState arg3) {
-        super(TileRegistry.REDSTONE_CONTROLLER.get(), arg2, arg3);
+        super(net.montoyo.wd.registry.WDRegistries.REDSTONE_CONTROL_BLOCK_ENTITY, arg2, arg3);
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
 
-        risingEdgeURL = tag.getString("RisingEdgeURL");
-        fallingEdgeURL = tag.getString("FallingEdgeURL");
-        state = tag.getBoolean("Powered");
+        risingEdgeURL = input.getStringOr("RisingEdgeURL", "");
+        fallingEdgeURL = input.getStringOr("FallingEdgeURL", "");
+        state = input.getBooleanOr("Powered", false);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        tag.putString("RisingEdgeURL", risingEdgeURL);
-        tag.putString("FallingEdgeURL", fallingEdgeURL);
-        tag.putBoolean("Powered", state);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putString("RisingEdgeURL", risingEdgeURL);
+        output.putString("FallingEdgeURL", fallingEdgeURL);
+        output.putBoolean("Powered", state);
     }
 
     @Override
     public InteractionResult onRightClick(Player player, InteractionHand hand) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return InteractionResult.SUCCESS;
 
         if (!isScreenChunkLoaded()) {
@@ -67,7 +68,7 @@ public class RedstoneControlBlockEntity extends AbstractPeripheralBlockEntity {
             return InteractionResult.SUCCESS;
         }
 
-        (new RedstoneCtrlData(level.dimension().location(), getBlockPos(), risingEdgeURL, fallingEdgeURL)).sendTo((ServerPlayer) player);
+        (new RedstoneCtrlData(level.dimension().identifier(), getBlockPos(), risingEdgeURL, fallingEdgeURL)).sendTo((ServerPlayer) player);
         return InteractionResult.SUCCESS;
     }
 
@@ -92,7 +93,7 @@ public class RedstoneControlBlockEntity extends AbstractPeripheralBlockEntity {
     }
 
     private void changeURL(String url) {
-        if (level.isClientSide || url.isEmpty())
+        if (level.isClientSide() || url.isEmpty())
             return;
 
         if (isScreenChunkLoaded()) {

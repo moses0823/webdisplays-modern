@@ -1,6 +1,10 @@
 {
-    "pack": {
-        "description": "webdisplays resources",
-        "pack_format": 8
+  "pack": {
+    "description": "WebDisplays resources",
+    "pack_format": 97,
+    "supported_formats": {
+      "min_inclusive": 0,
+      "max_inclusive": 9999
     }
+  }
 }

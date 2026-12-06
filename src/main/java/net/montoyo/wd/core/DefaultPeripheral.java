@@ -9,21 +9,19 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.montoyo.wd.entity.KeyboardBlockEntity;
-import net.montoyo.wd.entity.RemoteControlBlockEntity;
 import net.montoyo.wd.entity.RedstoneControlBlockEntity;
+import net.montoyo.wd.entity.RemoteControlBlockEntity;
 import net.montoyo.wd.entity.ServerBlockEntity;
-import net.montoyo.wd.registry.BlockRegistry;
+import net.montoyo.wd.registry.WDRegistries;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Supplier;
 
 public enum DefaultPeripheral implements StringRepresentable {
-    KEYBOARD("keyboard", "Keyboard", KeyboardBlockEntity::new, BlockRegistry.KEYBOARD_BLOCK),                          //WITH FACING (< 3)
-//    CC_INTERFACE("ccinterface", "ComputerCraft_Interface", TileEntityCCInterface.class),
-//    OC_INTERFACE("cointerface", "OpenComputers_Interface", TileEntityOCInterface.class),
-    REMOTE_CONTROLLER("remotectrl", "Remote_Controller", RemoteControlBlockEntity::new , BlockRegistry.REMOTE_CONTROLLER_BLOCK),         //WITHOUT FACING (>= 3)
-    REDSTONE_CONTROLLER("redstonectrl", "Redstone_Controller", RedstoneControlBlockEntity::new , BlockRegistry.REDSTONE_CONTROL_BLOCK),
-    SERVER("server", "Server", ServerBlockEntity::new, BlockRegistry.SERVER_BLOCK);
+    KEYBOARD("keyboard", "Keyboard", KeyboardBlockEntity::new, () -> WDRegistries.KEYBOARD_BLOCK),                          //WITH FACING (< 3)
+    REMOTE_CONTROLLER("remotectrl", "Remote_Controller", RemoteControlBlockEntity::new, () -> WDRegistries.REMOTE_CONTROLLER_BLOCK),         //WITHOUT FACING (>= 3)
+    REDSTONE_CONTROLLER("redstonectrl", "Redstone_Controller", RedstoneControlBlockEntity::new, () -> WDRegistries.REDSTONE_CONTROL_BLOCK),
+    SERVER("server", "Server", ServerBlockEntity::new, () -> WDRegistries.SERVER_BLOCK);
 
     private final String name;
     private final String wikiName;
@@ -42,7 +40,7 @@ public enum DefaultPeripheral implements StringRepresentable {
     }
 
     public static DefaultPeripheral fromMetadata(int meta) {
-        if((meta & 3) == 3)
+        if ((meta & 3) == 3)
             return values()[(((meta >> 2) & 3) | 4) - 1]; //Without facing
         else
             return values()[meta & 3]; //With facing
@@ -58,7 +56,7 @@ public enum DefaultPeripheral implements StringRepresentable {
 
     public int toMetadata(int facing) {
         int ret = ordinal();
-        if(ret < 3) //With facing
+        if (ret < 3) //With facing
             ret |= facing << 2;
         else //Without facing
             ret = (((ret + 1) & 3) << 2) | 3;

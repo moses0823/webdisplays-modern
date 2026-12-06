@@ -155,5 +155,16 @@
   "webdisplays.server.help.reconnect": "Reconnect to miniserv [DEBUG]",
   "webdisplays.server.press_for_more": "<Press DOWN to show more>",
   "webdisplays.key.toggle_mouse": "Toggle Laser Mouse (WebDisplays)",
-  "webdisplays.gui.minepad.close": "Press Shift and Escape to close."
+  "webdisplays.gui.minepad.close": "Press Shift and Escape to close.",
+  "gui.webdisplays.set_url.title": "WebDisplays - Set URL",
+  "gui.webdisplays.set_url.url": "URL",
+  "gui.webdisplays.screencfg.title": "Screen configuration",
+  "gui.webdisplays.screencfg.autovolume": "Toggle auto volume",
+  "gui.webdisplays.keyboard.title": "Keyboard",
+  "gui.webdisplays.keyboard.hint": "Type to send keys to the screen, ESC to exit",
+  "gui.webdisplays.redstone.title": "Redstone controller",
+  "gui.webdisplays.redstone.rising": "Rising edge URL",
+  "gui.webdisplays.redstone.falling": "Falling edge URL",
+  "gui.webdisplays.server.title": "Miniserv",
+  "gui.webdisplays.minepad.title": "MinePad"
 }

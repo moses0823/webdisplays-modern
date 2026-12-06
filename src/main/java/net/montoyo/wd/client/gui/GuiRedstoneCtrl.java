@@ -1,74 +1,67 @@
 /*
- * Copyright (C) 2019 BARBOTIN Nicolas
+ * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port of the redstone controller GUI.
  */
 
 package net.montoyo.wd.client.gui;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.montoyo.wd.client.gui.controls.Button;
-import net.montoyo.wd.client.gui.controls.TextField;
-import net.montoyo.wd.client.gui.loading.FillControl;
+import net.montoyo.wd.data.RedstoneCtrlData;
+import net.montoyo.wd.net.WDPackets;
+import net.montoyo.wd.net.server_bound.C2SMessageRedstoneCtrl;
 import net.montoyo.wd.utilities.data.BlockSide;
-import net.montoyo.wd.utilities.math.Vector3i;
-
-import javax.annotation.Nullable;
 
 public class GuiRedstoneCtrl extends WDScreen {
+	private static final Component TITLE = Component.translatable("gui.webdisplays.redstone.title");
 
-    private ResourceLocation dimension;
-    private Vector3i pos;
-    private String risingEdgeURL;
-    private String fallingEdgeURL;
+	private final RedstoneCtrlData data;
+	private EditBox risingBox;
+	private EditBox fallingBox;
 
-    @FillControl
-    private TextField tfRisingEdge;
+	public GuiRedstoneCtrl(RedstoneCtrlData data) {
+		super(TITLE, null);
+		this.data = data;
+	}
 
-    @FillControl
-    private TextField tfFallingEdge;
+	@Override
+	protected void init() {
+		int cx = width / 2;
+		int y = height / 2 - 30;
 
-    @FillControl
-    private Button btnOk;
+		risingBox = new EditBox(font, cx - 150, y, 300, 20, Component.translatable("gui.webdisplays.redstone.rising"));
+		risingBox.setMaxLength(4096);
+		risingBox.setValue(data.risingEdgeURL == null ? "" : data.risingEdgeURL);
+		addRenderableWidget(risingBox);
 
-    public GuiRedstoneCtrl(Component component, ResourceLocation d, Vector3i p, String r, String f) {
-        super(component);
-        dimension = d;
-        pos = p;
-        risingEdgeURL = r;
-        fallingEdgeURL = f;
-    }
+		fallingBox = new EditBox(font, cx - 150, y + 40, 300, 20, Component.translatable("gui.webdisplays.redstone.falling"));
+		fallingBox.setMaxLength(4096);
+		fallingBox.setValue(data.fallingEdgeURL == null ? "" : data.fallingEdgeURL);
+		addRenderableWidget(fallingBox);
 
-    @Override
-    public void init() {
-        super.init();
-        loadFrom(new ResourceLocation("webdisplays", "gui/redstonectrl.json"));
-        tfRisingEdge.setText(risingEdgeURL);
-        tfFallingEdge.setText(fallingEdgeURL);
-    }
+		addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> apply()).bounds(cx - 100, y + 75, 90, 20).build());
+		addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).bounds(cx + 10, y + 75, 90, 20).build());
+	}
 
-//    @GuiSubscribe
-//    public void onClick(Button.ClickEvent ev) {
-//        if(ev.getSource() == btnOk) {
-//            API mcef = ((ClientProxy) WebDisplays.PROXY).getMCEF();
-//
-//            String rising = mcef.punycode(Util.addProtocol(tfRisingEdge.getText()));
-//            String falling = mcef.punycode(Util.addProtocol(tfFallingEdge.getText()));
-//            WDNetworkRegistry.INSTANCE.sendToServer(new C2SMessageRedstoneCtrl(pos, rising, falling));
-//        }
-//
-//        minecraft.setScreen(null);
-//    }
+	private void apply() {
+		WDPackets.sendToServer(new C2SMessageRedstoneCtrl(data.pos, risingBox.getValue().trim(), fallingBox.getValue().trim()));
+		onClose();
+	}
 
-    @Override
-    public boolean isForBlock(BlockPos bp, BlockSide side) {
-        return pos.equalsBlockPos(bp);
-    }
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		super.extractRenderState(graphics, mouseX, mouseY, a);
+		graphics.centeredText(font, TITLE, width / 2, height / 2 - 50, 0xFFFFFF);
+		graphics.text(font, Component.translatable("gui.webdisplays.redstone.rising"), width / 2 - 150, height / 2 - 42, 0xA0A0A0);
+		graphics.text(font, Component.translatable("gui.webdisplays.redstone.falling"), width / 2 - 150, height / 2 + 2, 0xA0A0A0);
+	}
 
-    @Nullable
-    @Override
-    public String getWikiPageName() {
-        return "Redstone_Controller";
-    }
-
+	@Override
+	public boolean isForBlock(BlockPos bp, BlockSide bs) {
+		return data.pos.toBlock().equals(bp);
+	}
 }

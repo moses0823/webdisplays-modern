@@ -12,17 +12,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.montoyo.wd.core.ScreenRights;
 import net.montoyo.wd.data.SetURLData;
-import net.montoyo.wd.registry.TileRegistry;
 import net.montoyo.wd.utilities.serialization.Util;
 
 public class RemoteControlBlockEntity extends AbstractPeripheralBlockEntity {
     public RemoteControlBlockEntity(BlockPos arg2, BlockState arg3) {
-        super(TileRegistry.REMOTE_CONTROLLER.get(), arg2, arg3);
+        super(net.montoyo.wd.registry.WDRegistries.REMOTE_CONTROLLER_BLOCK_ENTITY, arg2, arg3);
     }
 
     @Override
     public InteractionResult onRightClick(Player player, InteractionHand hand) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return InteractionResult.SUCCESS;
 
         if (!isScreenChunkLoaded()) {

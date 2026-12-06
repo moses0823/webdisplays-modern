@@ -4,112 +4,82 @@
 
 package net.montoyo.wd.item;
 
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.montoyo.wd.WebDisplays;
 import net.montoyo.wd.config.CommonConfig;
 import net.montoyo.wd.core.CraftComponent;
-import net.montoyo.wd.net.WDNetworkRegistry;
+import net.montoyo.wd.core.WDAdvancements;
+import net.montoyo.wd.net.WDPackets;
 import net.montoyo.wd.net.server_bound.C2SMessageMinepadUrl;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 public class ItemMinePad2 extends Item implements WDItem {
     public ItemMinePad2(Properties properties) {
-        super(properties
-                        .stacksTo(1)
-                        .defaultDurability(0)
-//				.tab(WebDisplays.CREATIVE_TAB)
-        );
+        super(properties.stacksTo(1));
+    }
+
+    private static CompoundTag tagOf(ItemStack is) {
+        return is.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+    }
+
+    private static void setTag(ItemStack is, CompoundTag tag) {
+        is.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
     private static String getURL(ItemStack is) {
-        if (is.getTag() == null || !is.getTag().contains("PadURL"))
-            return CommonConfig.Browser.homepage;
-        else
-            return is.getTag().getString("PadURL");
+        CompoundTag tag = tagOf(is);
+        return tag.contains("PadURL") ? tag.getStringOr("PadURL", CommonConfig.Browser.homepage) : CommonConfig.Browser.homepage;
     }
 
     @Override
-    @Nonnull
-    public InteractionResultHolder<ItemStack> use(Level world, Player ply, @Nonnull InteractionHand hand) {
+    @NotNull
+    public InteractionResult use(Level world, Player ply, @NotNull InteractionHand hand) {
         ItemStack is = ply.getItemInHand(hand);
-        boolean ok;
+        CompoundTag tag = tagOf(is);
 
         if (ply.isShiftKeyDown()) {
-            if (world.isClientSide)
+            if (world.isClientSide())
                 WebDisplays.PROXY.displaySetPadURLGui(is, getURL(is));
 
-            ok = true;
-        } else if (is.getTag() != null && is.getTag().contains("PadID")) {
-            if (world.isClientSide)
-                WebDisplays.PROXY.openMinePadGui(is.getTag().getUUID("PadID"));
+            return InteractionResult.SUCCESS;
+        } else if (tag.contains("PadID")) {
+            if (world.isClientSide())
+                tag.read("PadID", UUIDUtil.CODEC).ifPresent(WebDisplays.PROXY::openMinePadGui);
 
-            ok = true;
+            return InteractionResult.SUCCESS;
         } else {
             UUID uuid = UUID.randomUUID();
             String url = getURL(is);
-            WDNetworkRegistry.INSTANCE.sendToServer(new C2SMessageMinepadUrl(uuid, url));
-            is.getOrCreateTag().putUUID("PadID", uuid);
 
-            ok = true;
+            WDPackets.sendToServer(new C2SMessageMinepadUrl(uuid, url));
+
+            tag.store("PadID", UUIDUtil.CODEC, uuid);
+            setTag(is, tag);
+
+            return InteractionResult.SUCCESS;
         }
-
-        return new InteractionResultHolder<>(ok ? InteractionResult.SUCCESS : InteractionResult.PASS, is);
-    }
-
-
-    @Override
-    public boolean onEntityItemUpdate(ItemStack stack, ItemEntity ent) {
-        if (ent.onGround() && !ent.level().isClientSide) {
-            CompoundTag tag = ent.getItem().getTag();
-
-            if (tag != null && tag.contains("ThrowHeight")) {
-                //Delete it, it touched the ground
-                double height = tag.getDouble("ThrowHeight");
-                UUID thrower = null;
-
-                if (tag.contains("ThrowerMSB") && tag.contains("ThrowerLSB"))
-                    thrower = new UUID(tag.getLong("ThrowerMSB"), tag.getLong("ThrowerLSB"));
-
-                if (tag.contains("PadID") || tag.contains("PadURL")) {
-                    tag.remove("ThrowerMSB");
-                    tag.remove("ThrowerLSB");
-                    tag.remove("ThrowHeight");
-                } else //We can delete the whole tag
-                    ent.getItem().setTag(null);
-
-                if (thrower != null && height - ent.getBlockY() >= 20.0) {
-                    ent.level().playSound(null, ent.getBlockX(), ent.getBlockY(), ent.getBlockZ(), SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 4.0f, 1.0f);
-                    ent.level().addFreshEntity(new ItemEntity(ent.level(), ent.getBlockX(), ent.getBlockY(), ent.getBlockZ(), CraftComponent.EXTCARD.makeItemStack()));
-                    ent.setRemoved(Entity.RemovalReason.CHANGED_DIMENSION);
-
-                    Player ply = ent.level().getPlayerByUUID(thrower);
-                    if (ply != null && ply instanceof ServerPlayer)
-                        WebDisplays.INSTANCE.criterionPadBreak.trigger(((ServerPlayer) ply).getAdvancements());
-                }
-            }
-        }
-
-        return false;
     }
 
     @Nullable
     @Override
-    public String getWikiName(@Nonnull ItemStack is) {
+    public String getWikiName(@NotNull ItemStack is) {
         return is.getItem().getName(is).getString();
     }
 }

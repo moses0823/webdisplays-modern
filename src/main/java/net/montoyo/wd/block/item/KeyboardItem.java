@@ -8,7 +8,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.montoyo.wd.block.KeyboardBlockLeft;
-import net.montoyo.wd.registry.BlockRegistry;
 
 public class KeyboardItem extends BlockItem {
     public KeyboardItem(Block arg, Properties arg2) {
@@ -23,7 +22,7 @@ public class KeyboardItem extends BlockItem {
         Direction d = KeyboardBlockLeft.mapDirection(facing);
 
         if (isValid(arg.getClickedPos(), arg.getLevel(), arg2, d)) {
-            Block kbRight = BlockRegistry.blockKbRight.get();
+            Block kbRight = net.montoyo.wd.registry.WDRegistries.KEYBOARD_BLOCK_RIGHT;
             BlockState rightState = kbRight.defaultBlockState();
 
             rightState = rightState.setValue(KeyboardBlockLeft.FACING, facing);
@@ -34,7 +33,7 @@ public class KeyboardItem extends BlockItem {
             )) return false;
             return arg.getLevel().setBlock(arg.getClickedPos(), arg2, 11);// 161
         } else if (isValid(arg.getClickedPos().relative(d.getOpposite(), 2), arg.getLevel(), arg2, d)) {
-            Block kbRight = BlockRegistry.blockKbRight.get();
+            Block kbRight = net.montoyo.wd.registry.WDRegistries.KEYBOARD_BLOCK_RIGHT;
             BlockState rightState = kbRight.defaultBlockState();
 
             rightState = rightState.setValue(KeyboardBlockLeft.FACING, facing);

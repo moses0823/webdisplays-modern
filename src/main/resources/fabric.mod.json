@@ -1,0 +1,25 @@
+{
+"schemaVersion": 1,
+"id": "webdisplays",
+"version": "${version}",
+"name": "WebDisplays",
+"description": "Create and interact with web browsers in Minecraft.",
+"authors": ["GiantLuigi4", "ds58", "Mysticpasta1", "montoyo", "WaterPicker"],
+"contact": {
+"homepage": "https://github.com/moses0823/webdisplays-modern",
+"sources": "https://github.com/moses0823/webdisplays-modern"
+},
+"license": "MIT",
+"environment": "*",
+"entrypoints": {
+"main": ["net.montoyo.wd.WebDisplays"],
+"client": ["net.montoyo.wd.client.ClientProxy"]
+},
+"depends": {
+"fabricloader": ">=0.20.1",
+"minecraft": "~26.3",
+"java": ">=25",
+"fabric-api": "*"
+},
+"accessWidener": "webdisplays.accesswidener"
+}

@@ -9,8 +9,8 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.ItemStack;
 import net.montoyo.wd.WebDisplays;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public interface WDItem {
@@ -19,5 +19,5 @@ public interface WDItem {
             tt.add(ChatFormatting.GRAY + I18n.get("item.webdisplays.wiki"));
     }
 
-    String getWikiName(@Nonnull ItemStack is);
+    String getWikiName(@NotNull ItemStack is);
 }

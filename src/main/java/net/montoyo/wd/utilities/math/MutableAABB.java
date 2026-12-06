@@ -1,64 +1,40 @@
 /*
  * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * AABB fields are final in modern Minecraft, so this is a standalone mutable box.
  */
 
 package net.montoyo.wd.utilities.math;
 
 import net.minecraft.world.phys.AABB;
 
-public final class MutableAABB extends AABB {
+public final class MutableAABB {
+    public double minX, minY, minZ;
+    public double maxX, maxY, maxZ;
+
     public MutableAABB() {
-        super(0, 0, 0, 0, 0, 0);
+        this(0, 0, 0, 0, 0, 0);
     }
 
     public MutableAABB(Vector3i pos) {
-        super(pos.x, pos.y, pos.z, pos.x, pos.y, pos.z);
+        this(pos.x, pos.y, pos.z, pos.x, pos.y, pos.z);
     }
 
     public MutableAABB(Vector3i a, Vector3i b) {
-        super(a.x, a.y, a.z, b.x, b.y, b.z);
+        this(a.x, a.y, a.z, b.x, b.y, b.z);
     }
 
-    public MutableAABB(net.minecraft.world.phys.AABB bb) {
-        super(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ);
+    public MutableAABB(AABB bb) {
+        this(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ);
     }
 
     public MutableAABB(double x1, double y1, double z1, double x2, double y2, double z2) {
-        super(x1, y1, z1, x2, y2, z2);
+        setAndCheck(x1, y1, z1, x2, y2, z2);
     }
 
     public MutableAABB expand(Vector3i vec) {
-        if (vec.x > maxX)
-            maxX = vec.x;
-        else if (vec.x < minX)
-            minX = vec.x;
-
-        if (vec.y > maxY)
-            maxY = vec.y;
-        else if (vec.y < minY)
-            minY = vec.y;
-
-        if (vec.z > maxZ)
-            maxZ = vec.z;
-        else if (vec.z < minZ)
-            minZ = vec.z;
-
+        expand(vec.x, vec.y, vec.z, vec.x, vec.y, vec.z);
         return this;
-    }
-
-    @Override
-    public AABB move(double x, double y, double z) {
-        minX += x;
-        minY += y;
-        minZ += z;
-        maxX += x;
-        maxY += y;
-        maxZ += z;
-        return this;
-    }
-
-    public net.minecraft.world.phys.AABB toMc() {
-        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     public void setAndCheck(double x1, double y1, double z1, double x2, double y2, double z2) {
@@ -79,5 +55,19 @@ public final class MutableAABB extends AABB {
         maxX = Math.max(maxX, Math.max(x1, x2));
         maxY = Math.max(maxY, Math.max(y1, y2));
         maxZ = Math.max(maxZ, Math.max(z1, z2));
+    }
+
+    public MutableAABB move(double x, double y, double z) {
+        minX += x;
+        minY += y;
+        minZ += z;
+        maxX += x;
+        maxY += y;
+        maxZ += z;
+        return this;
+    }
+
+    public AABB toMc() {
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 }

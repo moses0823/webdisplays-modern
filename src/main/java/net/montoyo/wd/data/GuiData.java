@@ -1,17 +1,16 @@
 /*
  * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port: client GUI creation moved to ClientProxy, so this class stays server safe.
  */
 
 package net.montoyo.wd.data;
 
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.network.PacketDistributor;
-import net.montoyo.wd.net.WDNetworkRegistry;
+import net.montoyo.wd.net.WDPackets;
 import net.montoyo.wd.net.client_bound.S2CMessageOpenGui;
 
 import java.util.HashMap;
@@ -56,13 +55,14 @@ public abstract class GuiData {
     public GuiData() {
     }
 
-    @OnlyIn(Dist.CLIENT)
-    public abstract Screen createGui(Screen old, Level world);
-
     public abstract String getName();
 
     public void sendTo(ServerPlayer player) {
-        WDNetworkRegistry.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new S2CMessageOpenGui(this));
+        WDPackets.sendToPlayer(player, new S2CMessageOpenGui(this));
+    }
+
+    public void sendToNear(Level level, BlockPos pos) {
+        WDPackets.sendToTracking(level, pos, new S2CMessageOpenGui(this));
     }
 
     public abstract void serialize(FriendlyByteBuf buf);

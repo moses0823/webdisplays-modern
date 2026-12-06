@@ -1,7 +1,16 @@
 {
-	"variants": {
-		"": {
-			"model": "webdisplays:block/screen"
-		}
-	}
+  "variants": {
+    "haste=false,emitting=false": {
+      "model": "webdisplays:block/screen"
+    },
+    "haste=false,emitting=true": {
+      "model": "webdisplays:block/screen"
+    },
+    "haste=true,emitting=false": {
+      "model": "webdisplays:block/screen"
+    },
+    "haste=true,emitting=true": {
+      "model": "webdisplays:block/screen"
+    }
+  }
 }

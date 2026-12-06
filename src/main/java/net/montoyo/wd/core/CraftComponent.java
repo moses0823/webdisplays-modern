@@ -5,7 +5,7 @@
 package net.montoyo.wd.core;
 
 import net.minecraft.world.item.ItemStack;
-import net.montoyo.wd.registry.ItemRegistry;
+import net.montoyo.wd.registry.WDRegistries;
 
 public enum CraftComponent {
     STONEKEY("stonekey", "StoneKey"),
@@ -32,6 +32,6 @@ public enum CraftComponent {
     }
 
     public ItemStack makeItemStack() {
-        return new ItemStack(ItemRegistry.getComputerCraftItem(ordinal()).get(), 1);
+        return new ItemStack(WDRegistries.getCraftItem(ordinal()), 1);
     }
 }

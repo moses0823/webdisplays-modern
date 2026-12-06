@@ -1,40 +1,54 @@
+/*
+ * Copyright (C) 2018 BARBOTIN Nicolas
+ *
+ * Fabric port: browser abstraction that is safe to load on a dedicated server.
+ * The actual implementation lives in the client package and wraps MCEF Modern.
+ */
+
 package net.montoyo.wd.utilities.browser;
 
-import com.cinemamod.mcef.MCEF;
+import net.minecraft.resources.Identifier;
 import net.montoyo.wd.entity.ScreenBlockEntity;
-import net.montoyo.wd.utilities.browser.handlers.js.queries.ElementCenterQuery;
 import net.montoyo.wd.utilities.browser.handlers.js.JSQueryHandler;
+import net.montoyo.wd.utilities.browser.handlers.js.queries.ElementCenterQuery;
 import net.montoyo.wd.utilities.data.BlockSide;
-import org.cef.browser.CefBrowser;
 
 import java.util.HashMap;
-import java.util.Map;
 
 public interface WDBrowser {
-    static CefBrowser createBrowser(String url, boolean transparent) {
-        WDClientBrowser browser = new WDClientBrowser(MCEF.getClient(), url, transparent);
-        browser.setCloseAllowed();
-        browser.createImmediately();
-        registerQueries(browser);
-        return browser;
-    }
+HashMap<String, JSQueryHandler> queryHandlers();
 
-    static void registerQueries(WDBrowser browser) {
-        Map<String, JSQueryHandler> handlerMap = browser.queryHandlers();
+ElementCenterQuery focusedElement();
 
-        JSQueryHandler handler;
+ElementCenterQuery pointerLockElement();
 
-        handler = browser.focusedElement();
-        handlerMap.put(handler.getName(), handler);
-        handler = browser.pointerLockElement();
-        handlerMap.put(handler.getName(), handler);
-    }
+void setBe(ScreenBlockEntity blockEntity, BlockSide side);
 
-    HashMap<String, JSQueryHandler> queryHandlers();
-    ElementCenterQuery focusedElement();
-    ElementCenterQuery pointerLockElement();
+ScreenBlockEntity getBe();
 
-    void setBe(ScreenBlockEntity blockEntity, BlockSide side);
-    ScreenBlockEntity getBe();
-    BlockSide getSide();
+BlockSide getSide();
+
+void loadURL(String url);
+
+String getURL();
+
+boolean isLoading();
+
+/** Runs JS in the main frame. */
+void executeJavaScript(String script);
+
+void resize(int width, int height);
+
+void setFocus(boolean focused);
+
+void close();
+
+/** Returns the MCEF Modern browser handle (client side only). */
+Object getRawBrowser();
+
+/** Returns the current frame as a GpuTextureView, or null. Client side only. */
+Object getTextureView();
+
+/** Unique texture identifier used to bind this browser in a RenderType. */
+Identifier getTextureId();
 }

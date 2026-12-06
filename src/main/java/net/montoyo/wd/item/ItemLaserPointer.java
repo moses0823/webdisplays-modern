@@ -13,21 +13,20 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.montoyo.wd.block.ScreenBlock;
 import net.montoyo.wd.client.ClientProxy;
+import net.montoyo.wd.net.WDPackets;
 import net.montoyo.wd.config.ClientConfig;
 import net.montoyo.wd.controls.builtin.ClickControl;
 import net.montoyo.wd.core.DefaultUpgrade;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.entity.ScreenData;
-import net.montoyo.wd.net.WDNetworkRegistry;
 import net.montoyo.wd.net.server_bound.C2SMessageScreenCtrl;
-import net.montoyo.wd.registry.BlockRegistry;
 import net.montoyo.wd.utilities.Multiblock;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.math.Vector2i;
 import net.montoyo.wd.utilities.math.Vector3i;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class ItemLaserPointer extends Item implements WDItem {
 	
@@ -53,7 +52,7 @@ public class ItemLaserPointer extends Item implements WDItem {
 		
 		BlockPos bpos = result.getBlockPos();
 		
-		if (result.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(bpos).getBlock() == BlockRegistry.SCREEN_BLOCk.get()) {
+		if (result.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(bpos).getBlock() == net.montoyo.wd.registry.WDRegistries.SCREEN_BLOCK) {
 			Vector3i pos = new Vector3i(result.getBlockPos());
 			BlockSide side = BlockSide.values()[result.getDirection().ordinal()];
 			
@@ -89,7 +88,7 @@ public class ItemLaserPointer extends Item implements WDItem {
 			
 			if (t - lastPointPacket >= 100) {
 				lastPointPacket = t;
-				WDNetworkRegistry.INSTANCE.sendToServer(C2SMessageScreenCtrl.laserMove(tes, side, hit));
+				WDPackets.sendToServer(C2SMessageScreenCtrl.laserMove(tes, side, hit));
 			}
 		} else {
 			deselectScreen();
@@ -133,9 +132,9 @@ public class ItemLaserPointer extends Item implements WDItem {
 				te.handleMouseEvent(side, press ? ClickControl.ControlType.DOWN : ClickControl.ControlType.UP, hit, finalButton);
 
 				if (press)
-					WDNetworkRegistry.INSTANCE.sendToServer(C2SMessageScreenCtrl.laserDown(te, side, hit, finalButton));
+					WDPackets.sendToServer(C2SMessageScreenCtrl.laserDown(te, side, hit, finalButton));
 				else
-					WDNetworkRegistry.INSTANCE.sendToServer(C2SMessageScreenCtrl.laserUp(te, side, finalButton));
+					WDPackets.sendToServer(C2SMessageScreenCtrl.laserUp(te, side, finalButton));
 			});
 		}
 	}
@@ -146,7 +145,7 @@ public class ItemLaserPointer extends Item implements WDItem {
 	
 	@Nullable
 	@Override
-	public String getWikiName(@Nonnull ItemStack is) {
+	public String getWikiName(@NotNull ItemStack is) {
 		return is.getItem().getName(is).getString();
 	}
 }

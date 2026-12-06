@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "STS",
+    "SSS"
+  ],
+  "key": {
+    "S": "minecraft:oak_slab",
+    "T": "minecraft:redstone_torch"
+  },
+  "result": {
+    "id": "webdisplays:craftcomp_peripheral"
+  }
+}

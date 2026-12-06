@@ -1,7 +1,5 @@
 package net.montoyo.wd.utilities.browser.handlers.js;
 
-import net.montoyo.wd.utilities.browser.handlers.DisplayHandler;
-
 import java.io.InputStream;
 import java.lang.reflect.Field;
 
@@ -21,7 +19,7 @@ public class Scripts {
 
         String text;
         try {
-            InputStream is = DisplayHandler.class.getClassLoader().getResourceAsStream(name.value());
+            InputStream is = Scripts.class.getClassLoader().getResourceAsStream(name.value());
             text = new String(is.readAllBytes());
             is.close();
         } catch (Throwable err) {

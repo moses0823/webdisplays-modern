@@ -147,5 +147,17 @@
   "webdisplays.server.help.url": "复制一个文件网址到你的剪切板",
   "webdisplays.server.help.upload": "打开上传向导",
   "webdisplays.server.help.rm": "删除一个文件",
-  "webdisplays.server.help.reconnect": "重新连接到服务器[调试中]"
+  "webdisplays.server.help.reconnect": "重新连接到服务器[调试中]",
+  "gui.webdisplays.set_url.title": "WebDisplays - Set URL",
+  "gui.webdisplays.set_url.url": "URL",
+  "gui.webdisplays.screencfg.title": "Screen configuration",
+  "gui.webdisplays.screencfg.autovolume": "Toggle auto volume",
+  "gui.webdisplays.keyboard.title": "Keyboard",
+  "gui.webdisplays.keyboard.hint": "Type to send keys to the screen, ESC to exit",
+  "gui.webdisplays.redstone.title": "Redstone controller",
+  "gui.webdisplays.redstone.rising": "Rising edge URL",
+  "gui.webdisplays.redstone.falling": "Falling edge URL",
+  "gui.webdisplays.server.title": "Miniserv",
+  "gui.webdisplays.minepad.title": "MinePad",
+  "webdisplays.key.toggle_mouse": "Toggle mouse for laser pointer"
 }
