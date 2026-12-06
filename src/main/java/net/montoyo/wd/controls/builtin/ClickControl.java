@@ -21,27 +21,35 @@ public class ClickControl extends ScreenControl {
 	
 	ControlType type;
 	Vector2i coord;
+	int button;
 	
 	public ClickControl(ControlType type, Vector2i coord) {
 		this(type, coord, -1);
-		this.type = type;
 	}
 	
 	public ClickControl(ControlType type, Vector2i coord, int button) {
 		super(id);
+		this.type = type;
 		this.coord = coord;
+		this.button = button;
 	}
 	
 	public ClickControl(FriendlyByteBuf buf) {
 		super(id);
 		type = ControlType.values()[buf.readByte()];
-		coord = new Vector2i(buf);
+		coord = buf.readBoolean() ? new Vector2i(buf) : null;
+		button = buf.readInt();
 	}
 	
 	@Override
 	public void write(FriendlyByteBuf buf) {
 		buf.writeByte(type.ordinal());
-		coord.writeTo(buf);
+		buf.writeBoolean(coord != null);
+
+		if (coord != null)
+			coord.writeTo(buf);
+
+		buf.writeInt(button);
 	}
 	
 	@Override
@@ -53,7 +61,8 @@ public class ClickControl extends ScreenControl {
 	public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes) {
 		if (coord != null)
 			tes.handleMouseEvent(side, ClickControl.ControlType.MOVE, coord, -1);
-		
-		tes.handleMouseEvent(side, type, coord, 1);
+
+		// -1 means "unspecified": such clicks are right clicks, like they always were.
+		tes.handleMouseEvent(side, type, coord, button < 0 ? 1 : button);
 	}
 }

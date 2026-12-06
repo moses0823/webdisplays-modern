@@ -115,6 +115,17 @@ public class ItemLaserPointer extends Item implements WDItem {
 		Minecraft mc = Minecraft.getInstance();
 		
 		BlockHitResult result = ClientProxy.raycast(64.0); //TODO: Make that distance configurable
+		int finalButton = button;
+
+		if (mc.level == null || result.getType() != HitResult.Type.BLOCK) {
+			// The ray left the screen between the press and the release: release the button on the
+			// screen we were pointing at last, otherwise the page would stay in "pressed" state.
+			if (!press)
+				releaseOnPointedScreen(finalButton);
+
+			return;
+		}
+
 		Vector3i pos = new Vector3i(result.getBlockPos());
 		BlockSide side = BlockSide.values()[result.getDirection().ordinal()];
 		Multiblock.findOrigin(mc.level, pos, side, null);
@@ -126,7 +137,6 @@ public class ItemLaserPointer extends Item implements WDItem {
 		ScreenBlockEntity te = (ScreenBlockEntity) be;
 		
 		if (te.hasUpgrade(side, DefaultUpgrade.LASERMOUSE)) { //hasUpgrade returns false is there's no screen on side 'side'
-			int finalButton = button;
 			te.interact(result, (hit) -> {
 				te.handleMouseEvent(side, ClickControl.ControlType.MOVE, hit, -1);
 				te.handleMouseEvent(side, press ? ClickControl.ControlType.DOWN : ClickControl.ControlType.UP, hit, finalButton);
@@ -137,6 +147,17 @@ public class ItemLaserPointer extends Item implements WDItem {
 					WDPackets.sendToServer(C2SMessageScreenCtrl.laserUp(te, side, finalButton));
 			});
 		}
+	}
+
+	private static void releaseOnPointedScreen(int button) {
+		if (pointedScreen == null || pointedScreenSide == null)
+			return;
+
+		ScreenData scr = pointedScreen.getScreen(pointedScreenSide);
+		Vector2i last = scr != null ? scr.lastMousePos : null;
+
+		pointedScreen.handleMouseEvent(pointedScreenSide, ClickControl.ControlType.UP, last, button);
+		WDPackets.sendToServer(C2SMessageScreenCtrl.laserUp(pointedScreen, pointedScreenSide, button));
 	}
 	
 	public static boolean isOn() {

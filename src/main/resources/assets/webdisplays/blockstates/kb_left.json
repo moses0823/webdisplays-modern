@@ -4,49 +4,61 @@
       "model": "webdisplays:block/kb_left"
     },
     "type=default_peripheral_keyboard,facing=east": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 90
     },
     "type=default_peripheral_keyboard,facing=south": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 180
     },
     "type=default_peripheral_keyboard,facing=west": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 270
     },
     "type=default_peripheral_remotectrl,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
     "type=default_peripheral_remotectrl,facing=east": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 90
     },
     "type=default_peripheral_remotectrl,facing=south": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 180
     },
     "type=default_peripheral_remotectrl,facing=west": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 270
     },
     "type=default_peripheral_redstonectrl,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
     "type=default_peripheral_redstonectrl,facing=east": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 90
     },
     "type=default_peripheral_redstonectrl,facing=south": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 180
     },
     "type=default_peripheral_redstonectrl,facing=west": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 270
     },
     "type=default_peripheral_server,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
     "type=default_peripheral_server,facing=east": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 90
     },
     "type=default_peripheral_server,facing=south": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 180
     },
     "type=default_peripheral_server,facing=west": {
-      "model": "webdisplays:block/kb_left"
+      "model": "webdisplays:block/kb_left",
+      "y": 270
     }
   }
 }

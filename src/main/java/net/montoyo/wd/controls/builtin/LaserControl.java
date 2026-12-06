@@ -37,8 +37,14 @@ public class LaserControl extends ScreenControl {
 	public LaserControl(FriendlyByteBuf buf) {
 		super(id);
 		type = ControlType.values()[buf.readByte()];
-		if (!type.equals(ControlType.UP))
+
+		// -1 means "cursor move only"; without this default a MOVE packet would come back with
+		// button 0 and the server would treat every cursor move as a mouse-up.
+		button = -1;
+
+		if (buf.readBoolean())
 			coord = new Vector2i(buf);
+
 		if (!type.equals(ControlType.MOVE))
 			button = buf.readInt();
 	}
@@ -46,7 +52,11 @@ public class LaserControl extends ScreenControl {
 	@Override
 	public void write(FriendlyByteBuf buf) {
 		buf.writeByte(type.ordinal());
-		if (coord != null) coord.writeTo(buf);
+
+		boolean hasCoord = type != ControlType.UP && coord != null;
+		buf.writeBoolean(hasCoord);
+		if (hasCoord) coord.writeTo(buf);
+
 		if (type != ControlType.MOVE) buf.writeInt(button);
 	}
 	

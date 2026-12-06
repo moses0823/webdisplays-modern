@@ -212,7 +212,13 @@ public class ScreenData {
         // Called from the client tick loop while the screen is in range; retry at most once
         // per second so a failing/not-ready CEF does not spam warnings every tick.
         long now = System.currentTimeMillis();
-        if (browser == null && now - lastCreateAttempt < 1000L)
+
+        // A screen that already has a browser must never get a second one: the old browser would
+        // keep running (and rendering) without anybody ever closing it.
+        if (browser != null)
+            return;
+
+        if (now - lastCreateAttempt < 1000L)
             return;
 
         lastCreateAttempt = now;

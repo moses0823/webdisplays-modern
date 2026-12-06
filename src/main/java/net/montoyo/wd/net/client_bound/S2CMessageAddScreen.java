@@ -14,11 +14,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.montoyo.wd.WebDisplays;
+import net.montoyo.wd.block.ScreenBlock;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.entity.ScreenData;
 import net.montoyo.wd.net.WDPacket;
 import net.montoyo.wd.net.WDPackets;
+import net.montoyo.wd.registry.WDRegistries;
 import net.montoyo.wd.utilities.Log;
 import net.montoyo.wd.utilities.data.BlockSide;
 import net.montoyo.wd.utilities.data.Rotation;
@@ -117,7 +120,14 @@ public class S2CMessageAddScreen extends WDPacket {
 
 		BlockEntity te = lvl.getBlockEntity(pos.toBlock());
 		if (!(te instanceof ScreenBlockEntity)) {
-			lvl.setBlockAndUpdate(pos.toBlock(), lvl.getBlockState(pos.toBlock()).setValue(hasTE, true));
+			// The block may still be air on this side (e.g. the chunk data has not arrived yet);
+			// blindly calling setValue() would throw on a non-screen block.
+			BlockState state = lvl.getBlockState(pos.toBlock());
+			BlockState newState = state.getBlock() instanceof ScreenBlock
+					? state.setValue(hasTE, true)
+					: WDRegistries.SCREEN_BLOCK.defaultBlockState().setValue(hasTE, true);
+
+			lvl.setBlockAndUpdate(pos.toBlock(), newState);
 			te = lvl.getBlockEntity(pos.toBlock());
 
 			if (!(te instanceof ScreenBlockEntity)) {

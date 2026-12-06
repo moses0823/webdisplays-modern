@@ -102,12 +102,24 @@ public class ScreenBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
 
-        CompoundTag tag = input.read("WDScreens", CompoundTag.CODEC).orElse(null);
-        if (tag == null)
-            return;
+        // The screens are stored as a plain list (the same shape getUpdateTag uses); reading a
+        // compound here made every saved screen lose its data when the chunk was loaded again.
+        ArrayList<CompoundTag> entries = new ArrayList<>();
+        for (CompoundTag entry : input.listOrEmpty("WDScreens", CompoundTag.CODEC))
+            entries.add(entry);
 
-        ListTag list = tag.getListOrEmpty("WDScreens");
-        if (list.isEmpty())
+        if (entries.isEmpty()) {
+            // Worlds saved by an earlier build wrapped the list inside a compound tag.
+            CompoundTag legacy = input.read("WDScreens", CompoundTag.CODEC).orElse(null);
+
+            if (legacy != null) {
+                ListTag list = legacy.getListOrEmpty("WDScreens");
+                for (int i = 0; i < list.size(); i++)
+                    entries.add(list.getCompoundOrEmpty(i));
+            }
+        }
+
+        if (entries.isEmpty())
             return;
 
         // very important to close these
@@ -115,21 +127,17 @@ public class ScreenBlockEntity extends BlockEntity {
             screen.closeBrowser();
 
         screens.clear();
-        for (int i = 0; i < list.size(); i++)
-            screens.add(ScreenData.deserialize(list.getCompoundOrEmpty(i)));
+        for (CompoundTag entry : entries)
+            screens.add(ScreenData.deserialize(entry));
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
 
-        CompoundTag tag = new CompoundTag();
-        ListTag list = new ListTag();
+        ValueOutput.TypedOutputList<CompoundTag> list = output.list("WDScreens", CompoundTag.CODEC);
         for (ScreenData scr : screens)
             list.add(scr.serialize());
-
-        tag.put("WDScreens", list);
-        output.store("WDScreens", CompoundTag.CODEC, tag);
     }
 
     @Override
@@ -366,7 +374,9 @@ public class ScreenBlockEntity extends BlockEntity {
         }
 
         if (scr.browser != null) {
-            WebDisplays.PROXY.browserMouse(scr.browser, event, vec, button);
+            // Mouse-up packets carry no coordinates (the cursor may even have left the screen),
+            // so fall back to the last known position instead of dereferencing null.
+            WebDisplays.PROXY.browserMouse(scr.browser, event, vec != null ? vec : scr.lastMousePos, button);
 
             if (vec != null) {
                 scr.lastMousePos.x = vec.x;
@@ -711,11 +721,13 @@ public class ScreenBlockEntity extends BlockEntity {
 
         if (scr != null) {
             if (button == -1)
-                WDPackets.sendToTracking(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.MOVE, pos));
-            else if (down)
-                WDPackets.sendToTracking(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.DOWN, pos));
-            else
-                WDPackets.sendToTracking(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.UP, pos));
+                WDPackets.sendToTrackingExcept(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.MOVE, pos, -1), ply);
+            else if (down) {
+                // Remember who is holding the button, otherwise laserUp() has nobody to release.
+                scr.laserUser = ply;
+                WDPackets.sendToTrackingExcept(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.DOWN, pos, button), ply);
+            } else
+                WDPackets.sendToTrackingExcept(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.UP, pos, button), ply);
         }
     }
 
@@ -723,9 +735,9 @@ public class ScreenBlockEntity extends BlockEntity {
         ScreenData scr = getScreenForLaserOp(side, ply);
 
         if (scr != null) {
-            if (getLaserUser(scr) == ply) {
+            if (getLaserUser(scr) == null || getLaserUser(scr) == ply) {
                 scr.laserUser = null;
-                WDPackets.sendToTracking(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.UP, null));
+                WDPackets.sendToTrackingExcept(level, getBlockPos(), S2CMessageScreenUpdate.click(this, side, ClickControl.ControlType.UP, null, button), ply);
             }
         }
     }

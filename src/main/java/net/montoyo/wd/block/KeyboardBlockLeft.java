@@ -40,10 +40,13 @@ public class KeyboardBlockLeft extends PeripheralBlock {
     public static final EnumProperty<Direction> FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
 
     public static final VoxelShape[] KEYBOARD_AABBS = new VoxelShape[]{
-            Shapes.box(0.0, 0.0, 3.0 / 16, 1.0, 1.0 / 16.0, 1.0),
-            Shapes.box(0.0, 0.0, 0.0, 1.0, 1.0 / 16.0, 13 / 16.0),
-            Shapes.box(3.0 / 16, 0.0, 0.0, 1.0, 1.0 / 16.0, 1.0),
-            Shapes.box(0.0, 0.0, 0.0, 13 / 16.0, 1.0 / 16.0, 1.0),
+            // Indexed by facing.ordinal() - 2, i.e. NORTH, SOUTH, WEST, EAST (horizontal Direction
+            // enum order). Each entry is the north-authored model box rotated by the same "y" value
+            // its kb_left / kb_right blockstate variant uses, so shape and model stay aligned.
+            Shapes.box(0.0, 0.0, 3.0 / 16, 1.0, 1.0 / 16.0, 1.0),          // north
+            Shapes.box(0.0, 0.0, 0.0, 1.0, 1.0 / 16.0, 13 / 16.0),          // south
+            Shapes.box(3.0 / 16, 0.0, 0.0, 1.0, 1.0 / 16.0, 1.0),           // west
+            Shapes.box(0.0, 0.0, 0.0, 13 / 16.0, 1.0 / 16.0, 1.0),          // east
     };
 
     private static final Property<?>[] properties = new Property<?>[]{TYPE, FACING};

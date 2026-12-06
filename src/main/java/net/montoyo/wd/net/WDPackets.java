@@ -92,4 +92,19 @@ public final class WDPackets {
 		for (ServerPlayer player : PlayerLookup.tracking(serverLevel, pos))
 			ServerPlayNetworking.send(player, packet);
 	}
+
+	/**
+	 * Same as {@link #sendToTracking(Level, BlockPos, WDPacket)}, but leaves one player out. Used for
+	 * laser pointer events: the player holding the pointer already injects the mouse event into their
+	 * own browser, so sending it back would deliver every click twice.
+	 */
+	public static void sendToTrackingExcept(Level level, BlockPos pos, WDPacket packet, net.minecraft.world.entity.player.Player except) {
+		if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel))
+			return;
+
+		for (ServerPlayer player : PlayerLookup.tracking(serverLevel, pos)) {
+			if (player != except)
+				ServerPlayNetworking.send(player, packet);
+		}
+	}
 }

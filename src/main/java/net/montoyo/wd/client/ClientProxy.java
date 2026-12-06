@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,6 +27,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -32,6 +35,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -54,7 +58,13 @@ import net.montoyo.wd.client.gui.GuiSetURL2;
 import net.montoyo.wd.client.gui.WDScreen;
 import net.montoyo.wd.client.renderers.ScreenRenderer;
 import net.montoyo.wd.config.ClientConfig;
+import net.montoyo.wd.core.DefaultUpgrade;
 import net.montoyo.wd.controls.builtin.ClickControl;
+import net.montoyo.wd.entity.ScreenBlockEntity;
+import net.montoyo.wd.item.ItemLaserPointer;
+import net.montoyo.wd.utilities.Multiblock;
+import net.montoyo.wd.utilities.data.BlockSide;
+import net.montoyo.wd.utilities.math.Vector3i;
 import net.montoyo.wd.data.GuiData;
 import net.montoyo.wd.data.KeyboardData;
 import net.montoyo.wd.data.RedstoneCtrlData;
@@ -188,6 +198,56 @@ public class ClientProxy extends SharedProxy {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> onTick());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onDisconnect());
+
+		// Laser pointer: when it is aimed at a screen that has the laser sensor upgrade, the click
+		// belongs to the web page instead of the world (no block breaking, no item use).
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (hand != InteractionHand.MAIN_HAND || !(player.getItemInHand(hand).getItem() instanceof ItemLaserPointer))
+				return InteractionResult.PASS;
+
+			if (laserTarget(level, hit.getBlockPos(), hit.getDirection()) == null)
+				return InteractionResult.PASS;
+
+			if (level.isClientSide()) {
+				laserButtons[1] = true;
+				ItemLaserPointer.press(true, 1);
+			}
+
+			return InteractionResult.SUCCESS;
+		});
+
+		AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) -> {
+			if (hand != InteractionHand.MAIN_HAND || !(player.getItemInHand(hand).getItem() instanceof ItemLaserPointer))
+				return InteractionResult.PASS;
+
+			if (laserTarget(level, pos, dir) == null)
+				return InteractionResult.PASS;
+
+			if (level.isClientSide()) {
+				laserButtons[0] = true;
+				ItemLaserPointer.press(true, 0);
+			}
+
+			return InteractionResult.SUCCESS;
+		});
+	}
+
+	/**
+	 * @return the screen block entity the laser pointer is aiming at, or null if that side of the
+	 * block has no screen or the screen has no laser sensor upgrade installed.
+	 */
+	private static ScreenBlockEntity laserTarget(Level level, BlockPos pos, Direction dir) {
+		if (!(level.getBlockState(pos).getBlock() instanceof ScreenBlock))
+			return null;
+
+		Vector3i bpos = new Vector3i(pos);
+		BlockSide side = BlockSide.values()[dir.ordinal()];
+		Multiblock.findOrigin(level, bpos, side, null);
+
+		if (level.getBlockEntity(bpos.toBlock()) instanceof ScreenBlockEntity be && be.hasUpgrade(side, DefaultUpgrade.LASERMOUSE))
+			return be;
+
+		return null;
 	}
 
 	@Override
@@ -452,6 +512,53 @@ public class ClientProxy extends SharedProxy {
 
 	/* ---------------------------------- Ticking ---------------------------------- */
 
+	private static final boolean[] laserButtons = new boolean[3];
+	private static boolean laserHeld = false;
+
+	/**
+	 * Aims the laser pointer (raycast + cursor move) and turns the real mouse buttons into web
+	 * page clicks. The button press itself is usually delivered by the use/attack callbacks, this
+	 * poll only makes sure a release is never missed.
+	 */
+	private void updateLaserPointer() {
+		boolean held = mc.player != null && mc.gui.screen() == null
+				&& mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof ItemLaserPointer;
+
+		if (!held) {
+			if (laserHeld)
+				releaseLaserButtons();
+
+			laserHeld = false;
+			return;
+		}
+
+		laserHeld = true;
+		ItemLaserPointer.tick(mc);
+
+		for (int i = 0; i < 3; i++) {
+			boolean down = switch (i) {
+				case 0 -> mc.mouseHandler.isLeftPressed();
+				case 1 -> mc.mouseHandler.isRightPressed();
+				default -> mc.mouseHandler.isMiddlePressed();
+			};
+
+			if (down == laserButtons[i])
+				continue;
+
+			laserButtons[i] = down;
+			ItemLaserPointer.press(down, i);
+		}
+	}
+
+	private static void releaseLaserButtons() {
+		for (int i = 0; i < laserButtons.length; i++) {
+			if (laserButtons[i]) {
+				laserButtons[i] = false;
+				ItemLaserPointer.press(false, i);
+			}
+		}
+	}
+
 	private void onTick() {
 		// Help screen / pending screens
 		if (nextScreen != null && mc.gui.screen() == null) {
@@ -470,6 +577,8 @@ public class ClientProxy extends SharedProxy {
 
 		if (mc.player == null || !(mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof net.montoyo.wd.item.ItemLaserPointer))
 			mouseOn = false;
+
+		updateLaserPointer();
 
 		if (mc.level != null && mc.player != null && !screenTracking.isEmpty()) {
 			int id = lastTracked % screenTracking.size();

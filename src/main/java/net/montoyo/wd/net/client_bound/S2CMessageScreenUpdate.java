@@ -79,6 +79,12 @@ public class S2CMessageScreenUpdate extends WDPacket {
 		return screenUpdate;
 	}
 
+	public static S2CMessageScreenUpdate click(ScreenBlockEntity screen, BlockSide side, ClickControl.ControlType mouseMove, Vector2i pos, int button) {
+		S2CMessageScreenUpdate screenUpdate = new S2CMessageScreenUpdate(screen.getBlockPos(), side);
+		screenUpdate.control = new ClickControl(mouseMove, pos, button);
+		return screenUpdate;
+	}
+
 	public static S2CMessageScreenUpdate type(ScreenBlockEntity screen, BlockSide side, String text) {
 		S2CMessageScreenUpdate screenUpdate = new S2CMessageScreenUpdate(screen.getBlockPos(), side);
 		screenUpdate.control = new KeyTypedControl(text, screenUpdate.pos);
