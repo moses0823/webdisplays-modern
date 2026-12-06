@@ -28,6 +28,10 @@ import java.util.List;
 
 public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, ScreenRenderer.ScreenRenderState> {
 
+	private static final long DIAG_INTERVAL_MS = 5000L;
+	private long lastDiag;
+	private String lastDiagKey = "";
+
 	public static class ScreenInfo {
 		public Identifier texture;
 		public BlockSide side;
@@ -59,11 +63,23 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 		for (int i = 0; i < count; i++) {
 			ScreenData scr = be.getScreen(i);
 
-			if (scr == null || scr.browser == null || scr.browser.getTextureId() == null)
+			if (scr == null)
 				continue;
 
+			if (scr.browser == null) {
+				diagnose("nobrowser@" + be.getBlockPos() + "/" + scr.side, "screen at %s side %s has no browser yet (MCEF not ready or out of range)", be.getBlockPos().toString(), scr.side.toString());
+				continue;
+			}
+
+			Identifier tex = scr.browser.getTextureId();
+			if (tex == null)
+				continue;
+
+			if (!scr.browser.hasTexture())
+				diagnose("notex@" + be.getBlockPos() + "/" + scr.side, "browser for screen at %s side %s exists but CEF has not delivered a frame yet", be.getBlockPos().toString(), scr.side.toString());
+
 			ScreenInfo info = new ScreenInfo();
-			info.texture = scr.browser.getTextureId();
+			info.texture = tex;
 			info.side = scr.side;
 			info.sizeX = scr.size.x;
 			info.sizeY = scr.size.y;
@@ -73,6 +89,16 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 		}
 	}
 
+	private void diagnose(String key, String fmt, Object... args) {
+		long now = System.currentTimeMillis();
+		if (now - lastDiag < DIAG_INTERVAL_MS && key.equals(lastDiagKey))
+			return;
+
+		lastDiag = now;
+		lastDiagKey = key;
+		net.montoyo.wd.utilities.Log.warning(fmt, args);
+	}
+
 	@Override
 	public void submit(ScreenRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 		for (ScreenInfo info : state.screens)
@@ -80,21 +106,33 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 	}
 
 	private void submitScreen(ScreenInfo info, PoseStack poseStack, SubmitNodeCollector collector) {
-		RenderType type = RenderTypes.entityTranslucent(info.texture);
+		// NOTE: RenderTypes.entityTranslucent uses the entity shader, whose vertex stage
+		// computes lighting from the vertex NORMAL. A custom quad without normals gets a
+		// zero normal, which makes the light mix output black. The text render type only
+		// applies the lightmap, so the browser texture is drawn at full brightness.
+		RenderType type = RenderTypes.text(info.texture);
 
 		collector.submitCustomGeometry(poseStack, type, (pose, buffer) -> {
+			// Same geometry as the original renderer: the master block owns one corner of the
+			// screen, and the quad is inset by 2/16 on every edge.
+			final float inset = 2.0f / 16.0f;
+			final float offset = 0.005f;
+
 			float[] base = baseCorner(info.side);
-			float bx = base[0] + info.side.forward.x * 0.01f;
-			float by = base[1] + info.side.forward.y * 0.01f;
-			float bz = base[2] + info.side.forward.z * 0.01f;
+			float bx = base[0] + info.side.right.x * inset + info.side.up.x * inset + info.side.forward.x * offset;
+			float by = base[1] + info.side.right.y * inset + info.side.up.y * inset + info.side.forward.y * offset;
+			float bz = base[2] + info.side.right.z * inset + info.side.up.z * inset + info.side.forward.z * offset;
 
-			float rx = info.side.right.x * info.sizeX;
-			float ry = info.side.right.y * info.sizeX;
-			float rz = info.side.right.z * info.sizeX;
+			float spanX = info.sizeX - inset * 2.0f;
+			float spanY = info.sizeY - inset * 2.0f;
 
-			float ux = info.side.up.x * info.sizeY;
-			float uy = info.side.up.y * info.sizeY;
-			float uz = info.side.up.z * info.sizeY;
+			float rx = info.side.right.x * spanX;
+			float ry = info.side.right.y * spanX;
+			float rz = info.side.right.z * spanX;
+
+			float ux = info.side.up.x * spanY;
+			float uy = info.side.up.y * spanY;
+			float uz = info.side.up.z * spanY;
 
 			// Front face
 			vertex(buffer, pose, bx, by, bz, uv(info.rotation, 0.0f, 1.0f), info.light);
@@ -130,7 +168,7 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 			case WEST -> new float[]{0.0f, 0.0f, 0.0f};
 			case EAST -> new float[]{1.0f, 0.0f, 1.0f};
 			case TOP -> new float[]{0.0f, 1.0f, 1.0f};
-			case BOTTOM -> new float[]{0.0f, 0.0f, 1.0f};
+			case BOTTOM -> new float[]{0.0f, 0.0f, 0.0f};
 		};
 	}
 }

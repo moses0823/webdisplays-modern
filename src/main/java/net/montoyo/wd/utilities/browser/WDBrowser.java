@@ -51,4 +51,9 @@ Object getTextureView();
 
 /** Unique texture identifier used to bind this browser in a RenderType. */
 Identifier getTextureId();
+
+/** Whether CEF already delivered at least one frame for this browser. */
+default boolean hasTexture() {
+	return getTextureView() != null;
+}
 }

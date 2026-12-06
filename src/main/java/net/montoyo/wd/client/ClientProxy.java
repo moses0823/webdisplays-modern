@@ -114,6 +114,7 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 	private boolean msClientStarted;
 
 	private int browserCounter = 0;
+	private long lastCefWarn = 0L;
 	private HttpServer assetServer;
 
 	/* ---------------------------------- MinePads ---------------------------------- */
@@ -212,7 +213,12 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 	@Override
 	public WDBrowser createBrowser(String url, int width, int height, ScreenBlockEntity be, BlockSide side) {
 		if (!cefReady()) {
-			Log.warning("Cannot create browser for screen at %s: MCEF is not initialized yet", be.getBlockPos().toString());
+			long now = System.currentTimeMillis();
+			if (now - lastCefWarn >= 5000L) {
+				lastCefWarn = now;
+				Log.warning("Cannot create browser for screen at %s: MCEF is not initialized yet", be.getBlockPos().toString());
+			}
+
 			return null;
 		}
 
@@ -226,6 +232,7 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 
 		Identifier texId = Identifier.fromNamespaceAndPath(WebDisplays.MODID, "browser/" + (browserCounter++));
 		mc.getTextureManager().register(texId, new BrowserTexture(browser::getTextureView));
+		Log.info("Created browser %s for screen at %s (%dx%d), url=%s", texId.toString(), be.getBlockPos().toString(), width, height, url);
 
 		WDClientBrowser wd = new WDClientBrowser(browser, texId);
 		wd.setBe(be, side);
