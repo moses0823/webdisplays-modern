@@ -1,3 +1,6 @@
 {
-  "loader": "webdisplays:screen_loader"
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "webdisplays:block/screen15"
+  }
 }

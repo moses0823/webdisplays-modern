@@ -166,5 +166,6 @@
   "gui.webdisplays.redstone.rising": "Rising edge URL",
   "gui.webdisplays.redstone.falling": "Falling edge URL",
   "gui.webdisplays.server.title": "Miniserv",
-  "gui.webdisplays.minepad.title": "MinePad"
+  "gui.webdisplays.minepad.title": "MinePad",
+  "block.webdisplays.kb_right": "Keyboard"
 }

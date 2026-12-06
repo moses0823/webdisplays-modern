@@ -143,11 +143,11 @@ public final class WDRegistries {
 			CRAFT_ITEMS.add(registerItem(path, new ItemCraftComponent(itemProps(path))));
 		}
 
-		SCREEN = registerItem("screen", new BlockItem(SCREEN_BLOCK, itemProps("screen")));
-		KEYBOARD = registerItem("keyboard", new KeyboardItem(KEYBOARD_BLOCK, itemProps("keyboard")));
-		REDSTONE_CONTROLLER = registerItem("redctrl", new BlockItem(REDSTONE_CONTROL_BLOCK, itemProps("redctrl")));
-		REMOTE_CONTROLLER = registerItem("rctrl", new BlockItem(REMOTE_CONTROLLER_BLOCK, itemProps("rctrl")));
-		SERVER = registerItem("server", new BlockItem(SERVER_BLOCK, itemProps("server")));
+		SCREEN = registerItem("screen", new BlockItem(SCREEN_BLOCK, itemProps("screen").useBlockDescriptionPrefix()));
+		KEYBOARD = registerItem("keyboard", new KeyboardItem(KEYBOARD_BLOCK, itemProps("keyboard").useBlockDescriptionPrefix()));
+		REDSTONE_CONTROLLER = registerItem("redctrl", new BlockItem(REDSTONE_CONTROL_BLOCK, itemProps("redctrl").useBlockDescriptionPrefix()));
+		REMOTE_CONTROLLER = registerItem("rctrl", new BlockItem(REMOTE_CONTROLLER_BLOCK, itemProps("rctrl").useBlockDescriptionPrefix()));
+		SERVER = registerItem("server", new BlockItem(SERVER_BLOCK, itemProps("server").useBlockDescriptionPrefix()));
 
 		SOUND_TYPING = registerSound("keyboard_type");
 		SOUND_UPGRADE_ADD = registerSound("upgrade_add");
