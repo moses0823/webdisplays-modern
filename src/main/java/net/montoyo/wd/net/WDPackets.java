@@ -23,7 +23,7 @@ public final class WDPackets {
 	}
 
 	public static <T extends WDPacket> CustomPacketPayload.Type<T> type(String path) {
-		return CustomPacketPayload.createType(WebDisplays.MODID + ":" + path);
+		return new CustomPacketPayload.Type<>(net.minecraft.resources.Identifier.fromNamespaceAndPath(WebDisplays.MODID, path));
 	}
 
 	/** Registers payload types and the server side receivers. */

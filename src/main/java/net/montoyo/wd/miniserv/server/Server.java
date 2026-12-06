@@ -233,7 +233,7 @@ public class Server implements Runnable {
 
     public void setDirectory(File dir) {
         if(!dir.exists()) {
-            if(!dir.mkdir())
+            if(!dir.mkdirs())
                 Log.warning("Could not create miniserv storage directory %s", dir.getAbsolutePath());
         }
 

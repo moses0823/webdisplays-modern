@@ -150,7 +150,7 @@ public class WebDisplays implements ModInitializer {
 
 	private void onServerStarting(MinecraftServer server) {
 		SERVER = server;
-		File worldDir = server.getServerDirectory().toFile();
+		File worldDir = FabricLoader.getInstance().getGameDir().toFile();
 		File f = new File(worldDir, "wd_next.txt");
 
 		if (f.exists()) {
@@ -176,7 +176,7 @@ public class WebDisplays implements ModInitializer {
 
 	private void onServerStopped(MinecraftServer server) {
 		try {
-			File f = new File(server.getServerDirectory().toFile(), "wd_next.txt");
+			File f = new File(FabricLoader.getInstance().getGameDir().toFile(), "wd_next.txt");
 			try (BufferedWriter bw = new BufferedWriter(new FileWriter(f))) {
 				bw.write(lastPadId + "\n");
 			}

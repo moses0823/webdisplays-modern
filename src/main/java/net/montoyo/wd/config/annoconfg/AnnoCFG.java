@@ -90,7 +90,7 @@ public class AnnoCFG {
 			defaults.put(key, toJson(field.getType(), value));
 
 			Comment comment = field.getAnnotation(Comment.class);
-			if (comment != null) comments.put(key, List.of(comment.value()));
+			if (comment != null) comments.put(key + "__comment", List.of(comment.value()));
 		}
 
 		for (Class<?> nested : clazz.getClasses()) {
