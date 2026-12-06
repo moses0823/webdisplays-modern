@@ -13,7 +13,7 @@
 "environment": "*",
 "entrypoints": {
 "main": ["net.montoyo.wd.WebDisplays"],
-"client": ["net.montoyo.wd.client.ClientProxy"]
+"client": ["net.montoyo.wd.client.ClientInit"]
 },
 "depends": {
 "fabricloader": ">=0.20.1",

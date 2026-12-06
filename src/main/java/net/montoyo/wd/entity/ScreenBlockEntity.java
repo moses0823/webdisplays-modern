@@ -389,10 +389,10 @@ public class ScreenBlockEntity extends BlockEntity {
 
     @Override
     public void clearRemoved() {
-        super.clearRemoved();
+		super.clearRemoved();
 
-        if (level != null && level.isClientSide()) {
-            WebDisplays.PROXY.trackScreen(this, true);
+		if (level != null && level.isClientSide()) {
+			WebDisplays.PROXY.trackScreen(this, true);
 
             // After a join or a chunk reload the client knows nothing about this screen yet.
             WDPackets.sendToServer(new C2SMessageScreenDataRequest(getBlockPos()));

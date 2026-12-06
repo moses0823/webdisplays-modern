@@ -87,7 +87,7 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-public class ClientProxy extends SharedProxy implements ClientModInitializer {
+public class ClientProxy extends SharedProxy {
 	private static ClientProxy INSTANCE;
 
 	public static ClientProxy create() {
@@ -171,7 +171,6 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 
 	/* ---------------------------------- Lifecycle ---------------------------------- */
 
-	@Override
 	public void onInitializeClient() {
 		WDPackets.registerClient();
 		KeyMappingHelper.registerKeyMapping(KEY_MOUSE);

@@ -1,51 +1,51 @@
 {
   "variants": {
-    "type=keyboard,facing=north": {
+    "type=default_peripheral_keyboard,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=keyboard,facing=east": {
+    "type=default_peripheral_keyboard,facing=east": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=keyboard,facing=south": {
+    "type=default_peripheral_keyboard,facing=south": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=keyboard,facing=west": {
+    "type=default_peripheral_keyboard,facing=west": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=remotectrl,facing=north": {
+    "type=default_peripheral_remotectrl,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=remotectrl,facing=east": {
+    "type=default_peripheral_remotectrl,facing=east": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=remotectrl,facing=south": {
+    "type=default_peripheral_remotectrl,facing=south": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=remotectrl,facing=west": {
+    "type=default_peripheral_remotectrl,facing=west": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=redstonectrl,facing=north": {
+    "type=default_peripheral_redstonectrl,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=redstonectrl,facing=east": {
+    "type=default_peripheral_redstonectrl,facing=east": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=redstonectrl,facing=south": {
+    "type=default_peripheral_redstonectrl,facing=south": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=redstonectrl,facing=west": {
+    "type=default_peripheral_redstonectrl,facing=west": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=server,facing=north": {
+    "type=default_peripheral_server,facing=north": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=server,facing=east": {
+    "type=default_peripheral_server,facing=east": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=server,facing=south": {
+    "type=default_peripheral_server,facing=south": {
       "model": "webdisplays:block/kb_left"
     },
-    "type=server,facing=west": {
+    "type=default_peripheral_server,facing=west": {
       "model": "webdisplays:block/kb_left"
     }
   }

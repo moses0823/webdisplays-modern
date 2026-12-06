@@ -1,52 +1,19 @@
 {
   "variants": {
-    "type=keyboard,facing=north": {
+    "facing=north": {
       "model": "webdisplays:block/kb_right"
     },
-    "type=keyboard,facing=east": {
-      "model": "webdisplays:block/kb_right"
+    "facing=east": {
+      "model": "webdisplays:block/kb_right",
+      "y": 90
     },
-    "type=keyboard,facing=south": {
-      "model": "webdisplays:block/kb_right"
+    "facing=south": {
+      "model": "webdisplays:block/kb_right",
+      "y": 180
     },
-    "type=keyboard,facing=west": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=remotectrl,facing=north": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=remotectrl,facing=east": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=remotectrl,facing=south": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=remotectrl,facing=west": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=redstonectrl,facing=north": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=redstonectrl,facing=east": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=redstonectrl,facing=south": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=redstonectrl,facing=west": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=server,facing=north": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=server,facing=east": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=server,facing=south": {
-      "model": "webdisplays:block/kb_right"
-    },
-    "type=server,facing=west": {
-      "model": "webdisplays:block/kb_right"
+    "facing=west": {
+      "model": "webdisplays:block/kb_right",
+      "y": 270
     }
   }
 }

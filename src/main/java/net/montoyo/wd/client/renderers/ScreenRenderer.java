@@ -29,6 +29,7 @@ import java.util.List;
 
 public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, ScreenRenderer.ScreenRenderState> {
 
+	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final long DIAG_INTERVAL_MS = 5000L;
 	private long lastDiag;
 	private String lastDiagKey = "";
@@ -87,7 +88,10 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 			info.sizeX = scr.size.x;
 			info.sizeY = scr.size.y;
 			info.rotation = scr.rotation;
-			info.light = state.lightCoords;
+			// The original renderer disabled lighting and the lightmap for screens, so a
+			// browser image is always drawn at full brightness instead of being darkened
+			// by the light level of the block it is attached to.
+			info.light = FULL_BRIGHT;
 			state.screens.add(info);
 		}
 	}
