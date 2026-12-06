@@ -37,6 +37,7 @@ import net.montoyo.wd.core.ScreenRights;
 import net.montoyo.wd.data.ScreenConfigData;
 import net.montoyo.wd.miniserv.SyncPlugin;
 import net.montoyo.wd.net.WDPackets;
+import net.montoyo.wd.net.server_bound.C2SMessageScreenDataRequest;
 import net.montoyo.wd.net.client_bound.S2CMessageAddScreen;
 import net.montoyo.wd.net.client_bound.S2CMessageScreenUpdate;
 import net.montoyo.wd.registry.WDRegistries;
@@ -390,8 +391,12 @@ public class ScreenBlockEntity extends BlockEntity {
     public void clearRemoved() {
         super.clearRemoved();
 
-        if (level != null && level.isClientSide())
+        if (level != null && level.isClientSide()) {
             WebDisplays.PROXY.trackScreen(this, true);
+
+            // After a join or a chunk reload the client knows nothing about this screen yet.
+            WDPackets.sendToServer(new C2SMessageScreenDataRequest(getBlockPos()));
+        }
     }
 
     private void updateAABB() {

@@ -33,6 +33,7 @@ public final class WDPackets {
 		registerC2S(C2SMessageMinepadUrl.TYPE, C2SMessageMinepadUrl.CODEC);
 		registerC2S(C2SMessageRedstoneCtrl.TYPE, C2SMessageRedstoneCtrl.CODEC);
 		registerC2S(C2SMessageScreenCtrl.TYPE, C2SMessageScreenCtrl.CODEC);
+		registerC2S(C2SMessageScreenDataRequest.TYPE, C2SMessageScreenDataRequest.CODEC);
 
 		registerS2CType(S2CMessageACResult.TYPE, S2CMessageACResult.CODEC);
 		registerS2CType(S2CMessageAddScreen.TYPE, S2CMessageAddScreen.CODEC);
