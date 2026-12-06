@@ -37,12 +37,12 @@ public class GuiServer extends WDScreen {
 		int cx = width / 2;
 		int y = height / 2 - 40;
 
-		graphics.centeredText(font, TITLE, cx, y, 0xFFFFFF);
+		graphics.centeredText(font, TITLE, cx, y, 0xFFFFFFFF);
 
 		if (data.owner != null)
-			graphics.centeredText(font, Component.literal("Owner: " + data.owner.name), cx, y + 16, 0xA0A0A0);
+			graphics.centeredText(font, Component.literal("Owner: " + data.owner.name), cx, y + 16, 0xFFA0A0A0);
 
-		graphics.centeredText(font, Component.literal("Miniserv: " + (WebDisplays.PROXY.isMiniservDisabled() ? "disabled" : "enabled")), cx, y + 32, 0xA0A0A0);
+		graphics.centeredText(font, Component.literal("Miniserv: " + (WebDisplays.PROXY.isMiniservDisabled() ? "disabled" : "enabled")), cx, y + 32, 0xFFA0A0A0);
 	}
 
 	@Override

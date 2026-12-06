@@ -104,7 +104,7 @@ public class GuiSetURL2 extends WDScreen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(font, TITLE, width / 2, height / 2 - 40, 0xFFFFFF);
+		graphics.centeredText(font, TITLE, width / 2, height / 2 - 40, 0xFFFFFFFF);
 	}
 
 	@Override

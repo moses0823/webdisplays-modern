@@ -6,6 +6,8 @@
 
 package net.montoyo.wd.client.gui;
 
+import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -19,6 +21,7 @@ import net.montoyo.wd.utilities.data.BlockSide;
 
 public class GuiKeyboard extends WDScreen {
 	private static final Component TITLE = Component.translatable("gui.webdisplays.keyboard.title");
+	private static final Component HINT = Component.translatable("gui.webdisplays.keyboard.hint");
 
 	private final KeyboardData data;
 
@@ -29,6 +32,16 @@ public class GuiKeyboard extends WDScreen {
 
 	@Override
 	protected void init() {
+		// 26.3 only delivers charTyped() while text input is explicitly started for an owner
+		// (vanilla does this from EditBox#setFocused). Without this call the keyboard GUI received
+		// key presses but never any characters, so nothing was ever sent to the web page.
+		Minecraft.getInstance().textInputManager().startTextInput(this);
+	}
+
+	@Override
+	public void removed() {
+		Minecraft.getInstance().textInputManager().stopTextInput(this);
+		super.removed();
 	}
 
 	private void type(String text) {
@@ -41,10 +54,10 @@ public class GuiKeyboard extends WDScreen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		if (event.codepoint() == '\r' || event.codepoint() == '\n') {
-			type("\n");
-			return true;
-		}
+		int cp = event.codepoint();
+
+		if (cp < 32)
+			return true; // control characters (enter, tab, backspace...) are handled in keyPressed()
 
 		type(event.codepointAsString());
 		return true;
@@ -57,11 +70,20 @@ public class GuiKeyboard extends WDScreen {
 			return true;
 		}
 
+		// 26.3 uses SDL scancodes (InputConstants.KEY_*) instead of the old GLFW key codes
 		switch (event.key()) {
-			case 259 -> type("\b"); // backspace
-			case 257, 335 -> type("\n"); // enter / keypad enter
-			case 261 -> type("\u007F"); // delete
-			case 258 -> type("\t"); // tab
+			case InputConstants.KEY_BACKSPACE -> type("\b");
+			case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> type("\n");
+			case InputConstants.KEY_DELETE -> type("\u007F");
+			case InputConstants.KEY_TAB -> type("\t");
+			case InputConstants.KEY_LEFT -> type("\u001B[D");
+			case InputConstants.KEY_RIGHT -> type("\u001B[C");
+			case InputConstants.KEY_UP -> type("\u001B[A");
+			case InputConstants.KEY_DOWN -> type("\u001B[B");
+			case InputConstants.KEY_HOME -> type("\u001B[H");
+			case InputConstants.KEY_END -> type("\u001B[F");
+			case InputConstants.KEY_PAGEUP -> type("\u001B[5~");
+			case InputConstants.KEY_PAGEDOWN -> type("\u001B[6~");
 			default -> {
 			}
 		}
@@ -72,8 +94,16 @@ public class GuiKeyboard extends WDScreen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(font, TITLE, width / 2, height / 2 - 10, 0xFFFFFF);
-		graphics.centeredText(font, Component.translatable("gui.webdisplays.keyboard.hint"), width / 2, height / 2 + 6, 0xA0A0A0);
+
+		// Keep the panel at the top: the screen the player is typing on is usually right in the
+		// middle of the view and must stay visible while typing.
+		int w = Math.min(Math.max(font.width(TITLE), font.width(HINT)) + 24, width - 20);
+		int x0 = width / 2 - w / 2;
+		int y0 = 8;
+
+		graphics.fill(x0, y0, x0 + w, y0 + 44, 0x90101010);
+		graphics.centeredText(font, TITLE, width / 2, y0 + 7, 0xFFFFFFFF);
+		graphics.centeredText(font, HINT, width / 2, y0 + 25, 0xFFA0A0A0);
 	}
 
 	@Override

@@ -143,6 +143,10 @@ public class ScreenBlock extends BaseEntityBlock {
 
                     return InteractionResult.CONSUME;
                 }
+
+                // The upgrade is already installed: swallow the click here. Falling through would
+                // run the screen creation code and open the "set URL" window on every click.
+                return InteractionResult.CONSUME;
             } else {
                 if ((scr.rightsFor(player) & ScreenRights.INTERACT) == 0) {
                     Util.toast(player, "restrictions");

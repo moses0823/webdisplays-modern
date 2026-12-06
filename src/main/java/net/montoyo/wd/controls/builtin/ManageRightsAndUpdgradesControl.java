@@ -100,6 +100,39 @@ public class ManageRightsAndUpdgradesControl extends ScreenControl {
 	
 	@Override
 	public void handleClient(BlockPos pos, BlockSide side, ScreenBlockEntity tes) {
-		// Rights and upgrades are only ever changed through the server.
+		// Rights are only ever changed through the server, but upgrades must also be applied here:
+		// the laser pointer, the redstone ports and the screen GUI all read the local upgrade list.
+		// Without this the server knows about a freshly installed laser sensor while the player's own
+		// client does not, so aiming the laser pointer at the screen did nothing at all.
+		if (type != ControlType.UPGRADES)
+			return;
+
+		ScreenData scr = tes.getScreen(side);
+		if (scr == null)
+			return;
+
+		if (adding) {
+			if (!(toRemove.getItem() instanceof net.montoyo.wd.core.IUpgrade upgrade))
+				return;
+
+			for (ItemStack other : scr.upgrades) {
+				if (upgrade.isSameUpgrade(toRemove, other))
+					return;
+			}
+
+			ItemStack copy = toRemove.copy();
+			copy.setCount(1);
+			scr.upgrades.add(copy);
+		} else {
+			for (int i = 0; i < scr.upgrades.size(); i++) {
+				ItemStack other = scr.upgrades.get(i);
+
+				if (ItemStack.isSameItemSameComponents(other, toRemove)
+						|| (toRemove.getItem() instanceof net.montoyo.wd.core.IUpgrade upgrade && upgrade.isSameUpgrade(toRemove, other))) {
+					scr.upgrades.remove(i);
+					break;
+				}
+			}
+		}
 	}
 }

@@ -56,6 +56,7 @@ public class ScreenData {
     public int mouseType;
 
     private long lastCreateAttempt;
+    private boolean creatingBrowser;
 
     public static ScreenData deserialize(CompoundTag tag) {
         ScreenData ret = new ScreenData();
@@ -215,19 +216,24 @@ public class ScreenData {
 
         // A screen that already has a browser must never get a second one: the old browser would
         // keep running (and rendering) without anybody ever closing it.
-        if (browser != null)
+        if (browser != null || creatingBrowser)
             return;
 
         if (now - lastCreateAttempt < 1000L)
             return;
 
         lastCreateAttempt = now;
+        creatingBrowser = true;
 
         int w = rotation.isVertical ? resolution.y : resolution.x;
         int h = rotation.isVertical ? resolution.x : resolution.y;
 
         String target = WebDisplays.applyBlacklist(WebDisplays.translateUrl(url != null ? url : CommonConfig.Browser.homepage));
-        browser = WebDisplays.PROXY.createBrowser(target, w, h, be, side);
+        try {
+            browser = WebDisplays.PROXY.createBrowser(target, w, h, be, side);
+        } finally {
+            creatingBrowser = false;
+        }
 
         doTurnOnAnim = doAnim;
         turnOnTime = System.currentTimeMillis();

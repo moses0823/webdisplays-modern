@@ -107,9 +107,9 @@ public class GuiScreenConfig extends WDScreen {
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 
-		graphics.centeredText(font, TITLE, width / 2, height / 2 - 70, 0xFFFFFF);
-		graphics.centeredText(font, Component.literal("Resolution: " + resolution.x + "x" + resolution.y), width / 2, height / 2 - 58, 0xA0A0A0);
-		graphics.centeredText(font, Component.literal("Rotation: " + rotation.name() + " / Auto volume: " + (autoVolume ? "on" : "off")), width / 2, height / 2 - 46, 0xA0A0A0);
+		graphics.centeredText(font, TITLE, width / 2, height / 2 - 70, 0xFFFFFFFF);
+		graphics.centeredText(font, Component.literal("Resolution: " + resolution.x + "x" + resolution.y), width / 2, height / 2 - 58, 0xFFA0A0A0);
+		graphics.centeredText(font, Component.literal("Rotation: " + rotation.name() + " / Auto volume: " + (autoVolume ? "on" : "off")), width / 2, height / 2 - 46, 0xFFA0A0A0);
 	}
 
 	@Override

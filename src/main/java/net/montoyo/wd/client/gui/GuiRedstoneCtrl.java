@@ -55,9 +55,9 @@ public class GuiRedstoneCtrl extends WDScreen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(font, TITLE, width / 2, height / 2 - 50, 0xFFFFFF);
-		graphics.text(font, Component.translatable("gui.webdisplays.redstone.rising"), width / 2 - 150, height / 2 - 42, 0xA0A0A0);
-		graphics.text(font, Component.translatable("gui.webdisplays.redstone.falling"), width / 2 - 150, height / 2 + 2, 0xA0A0A0);
+		graphics.centeredText(font, TITLE, width / 2, height / 2 - 50, 0xFFFFFFFF);
+		graphics.text(font, Component.translatable("gui.webdisplays.redstone.rising"), width / 2 - 150, height / 2 - 42, 0xFFA0A0A0);
+		graphics.text(font, Component.translatable("gui.webdisplays.redstone.falling"), width / 2 - 150, height / 2 + 2, 0xFFA0A0A0);
 	}
 
 	@Override

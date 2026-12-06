@@ -9,6 +9,7 @@
 package net.montoyo.wd.client;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import net.dimaskama.mcef.api.MCEFApi;
@@ -208,7 +209,9 @@ public class ClientProxy extends SharedProxy {
 			if (laserTarget(level, hit.getBlockPos(), hit.getDirection()) == null)
 				return InteractionResult.PASS;
 
-			if (level.isClientSide()) {
+			// The tick poll below may already have seen this button and pressed it; only press when
+			// it has not, otherwise the page receives two mouse-down events for a single click.
+			if (level.isClientSide() && !laserButtons[1]) {
 				laserButtons[1] = true;
 				ItemLaserPointer.press(true, 1);
 			}
@@ -223,7 +226,7 @@ public class ClientProxy extends SharedProxy {
 			if (laserTarget(level, pos, dir) == null)
 				return InteractionResult.PASS;
 
-			if (level.isClientSide()) {
+			if (level.isClientSide() && !laserButtons[0]) {
 				laserButtons[0] = true;
 				ItemLaserPointer.press(true, 0);
 			}
@@ -344,7 +347,103 @@ public class ClientProxy extends SharedProxy {
 		if (!(browser instanceof WDClientBrowser wd))
 			return;
 
-		text.codePoints().forEach(cp -> wd.charTyped(new CharacterEvent(cp)));
+		// Send a real key sequence (key down -> character -> key up) instead of bare characters:
+		// Chromium only reports "keydown" for raw key events, and editing keys such as backspace,
+		// delete and the arrow keys are handled on keydown only. Bare characters alone still insert
+		// text but leave the page's key handlers and text editing completely dead.
+		int i = 0;
+		while (i < text.length()) {
+			int cp = text.codePointAt(i);
+			i += Character.charCount(cp);
+
+			// Arrow / home / end / page keys arrive as ANSI escape sequences from the keyboard GUI
+			if (cp == 0x1B && i + 1 < text.length() && text.charAt(i) == '[') {
+				int key = escapeKey(text, i + 1);
+				if (key > 0) {
+					// i points at '['; single letter keys consume one more char, page keys "5~"/"6~" two
+					int len = (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) ? 2 : 1;
+					i += 1 + len;
+					sendKey(wd, key, 0);
+					continue;
+				}
+			}
+
+			switch (cp) {
+				case '\b' -> sendKey(wd, InputConstants.KEY_BACKSPACE, 0);
+				case '\n', '\r' -> sendKey(wd, InputConstants.KEY_RETURN, 0);
+				case '\t' -> sendKey(wd, InputConstants.KEY_TAB, 0);
+				case 0x7F -> sendKey(wd, InputConstants.KEY_DELETE, 0);
+				default -> {
+					int scancode = scancodeFor(cp);
+					int mods = Character.isUpperCase(cp) || isShiftedSymbol(cp) ? 1 : 0;
+					if (scancode > 0)
+						wd.keyPressed(new net.minecraft.client.input.KeyEvent(scancode, 0, mods));
+
+					wd.charTyped(new CharacterEvent(cp));
+
+					if (scancode > 0)
+						wd.keyReleased(new net.minecraft.client.input.KeyEvent(scancode, 0, mods));
+				}
+			}
+		}
+	}
+
+	private static void sendKey(WDClientBrowser wd, int key, int mods) {
+		wd.keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, mods));
+		wd.keyReleased(new net.minecraft.client.input.KeyEvent(key, 0, mods));
+	}
+
+	private static int escapeKey(String text, int idx) {
+		char c = text.charAt(idx);
+
+		if ((c == '5' || c == '6') && idx + 1 < text.length() && text.charAt(idx + 1) == '~')
+			return c == '5' ? InputConstants.KEY_PAGEUP : InputConstants.KEY_PAGEDOWN;
+
+		return switch (c) {
+			case 'A' -> InputConstants.KEY_UP;
+			case 'B' -> InputConstants.KEY_DOWN;
+			case 'C' -> InputConstants.KEY_RIGHT;
+			case 'D' -> InputConstants.KEY_LEFT;
+			case 'H' -> InputConstants.KEY_HOME;
+			case 'F' -> InputConstants.KEY_END;
+			default -> -1;
+		};
+	}
+
+	/**
+	 * Maps a printable code point to its SDL scancode (which is what Minecraft 26.3 uses as key
+	 * value), or -1 when there is no key for it (e.g. CJK characters).
+	 */
+	private static int scancodeFor(int cp) {
+		if (cp >= 'a' && cp <= 'z')
+			return InputConstants.KEY_A + (cp - 'a');
+
+		if (cp >= 'A' && cp <= 'Z')
+			return InputConstants.KEY_A + (cp - 'A');
+
+		if (cp >= '1' && cp <= '9')
+			return InputConstants.KEY_1 + (cp - '1');
+
+		return switch (cp) {
+			case '0' -> InputConstants.KEY_0;
+			case ' ' -> InputConstants.KEY_SPACE;
+			case '-' -> InputConstants.KEY_MINUS;
+			case '=' -> InputConstants.KEY_EQUALS;
+			case '[' -> InputConstants.KEY_LBRACKET;
+			case ']' -> InputConstants.KEY_RBRACKET;
+			case '\\' -> InputConstants.KEY_BACKSLASH;
+			case ';' -> InputConstants.KEY_SEMICOLON;
+			case '\'' -> InputConstants.KEY_APOSTROPHE;
+			case '`' -> InputConstants.KEY_GRAVE;
+			case ',' -> InputConstants.KEY_COMMA;
+			case '.' -> InputConstants.KEY_PERIOD;
+			case '/' -> InputConstants.KEY_SLASH;
+			default -> -1;
+		};
+	}
+
+	private static boolean isShiftedSymbol(int cp) {
+		return "!@#$%^&*()_+{}|:\"<>?~".indexOf(cp) >= 0;
 	}
 
 	@Override

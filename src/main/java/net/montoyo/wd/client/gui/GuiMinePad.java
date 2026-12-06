@@ -124,7 +124,7 @@ public class GuiMinePad extends WDScreen {
 		graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, padX, padY, 0, 0, padW, padH, padW, padH);
 
 		if (pad.view.getCefBrowser().isLoading())
-			graphics.centeredText(font, Component.literal("Loading..."), padX + padW / 2, padY + padH / 2, 0xFFFFFF);
+			graphics.centeredText(font, Component.literal("Loading..."), padX + padW / 2, padY + padH / 2, 0xFFFFFFFF);
 	}
 
 	@Override

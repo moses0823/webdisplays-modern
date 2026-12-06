@@ -69,9 +69,8 @@ public class ClientConfig {
 		@Name("switch_buttons")
 		@Comment("If the left and right buttons should be swapped when using a laser")
 		@Translation("config.webdisplays.switch_buttons")
-		@DoubleRange(minV = 0, maxV = Double.MAX_VALUE)
-		@Default(valueD = 30)
-		public static boolean switchButtons = true;
+		@Default(valueBoolean = false)
+		public static boolean switchButtons = false;
 	}
 
 //	@Comment({
