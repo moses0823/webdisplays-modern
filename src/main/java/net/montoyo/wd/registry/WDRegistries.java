@@ -99,6 +99,10 @@ public final class WDRegistries {
 				.setId(ResourceKey.create(Registries.BLOCK, id(path)));
 	}
 
+	private static Item.Properties itemProps(String path) {
+		return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id(path)));
+	}
+
 	private static <T extends Block> T registerBlock(String path, T block) {
 		return Registry.register(BuiltInRegistries.BLOCK, id(path), block);
 	}
@@ -123,23 +127,27 @@ public final class WDRegistries {
 		REDSTONE_CONTROL_BLOCK_ENTITY = registerBlockEntity("redctrl", RedstoneControlBlockEntity::new, REDSTONE_CONTROL_BLOCK);
 		SERVER_BLOCK_ENTITY = registerBlockEntity("server", ServerBlockEntity::new, SERVER_BLOCK);
 
-		CONFIGURATOR = registerItem("screencfg", new ItemScreenConfigurator(new Item.Properties()));
-		OWNERSHIP_THIEF = registerItem("ownerthief", new ItemOwnershipThief(new Item.Properties()));
-		LINKER = registerItem("linker", new ItemLinker(new Item.Properties()));
-		MINEPAD = registerItem("minepad", new ItemMinePad2(new Item.Properties()));
-		LASER_POINTER = registerItem("laserpointer", new ItemLaserPointer(new Item.Properties()));
+		CONFIGURATOR = registerItem("screencfg", new ItemScreenConfigurator(itemProps("screencfg")));
+		OWNERSHIP_THIEF = registerItem("ownerthief", new ItemOwnershipThief(itemProps("ownerthief")));
+		LINKER = registerItem("linker", new ItemLinker(itemProps("linker")));
+		MINEPAD = registerItem("minepad", new ItemMinePad2(itemProps("minepad")));
+		LASER_POINTER = registerItem("laserpointer", new ItemLaserPointer(itemProps("laserpointer")));
 
-		for (DefaultUpgrade upgrade : DefaultUpgrade.values())
-			UPGRADE_ITEMS.add(registerItem("upgrade_" + upgrade.name.toLowerCase(Locale.ROOT), new ItemUpgrade(upgrade)));
+		for (DefaultUpgrade upgrade : DefaultUpgrade.values()) {
+			String path = "upgrade_" + upgrade.name.toLowerCase(Locale.ROOT);
+			UPGRADE_ITEMS.add(registerItem(path, new ItemUpgrade(upgrade, itemProps(path))));
+		}
 
-		for (CraftComponent component : CraftComponent.values())
-			CRAFT_ITEMS.add(registerItem("craftcomp_" + component.toString().toLowerCase(Locale.ROOT), new ItemCraftComponent(new Item.Properties())));
+		for (CraftComponent component : CraftComponent.values()) {
+			String path = "craftcomp_" + component.toString().toLowerCase(Locale.ROOT);
+			CRAFT_ITEMS.add(registerItem(path, new ItemCraftComponent(itemProps(path))));
+		}
 
-		SCREEN = registerItem("screen", new BlockItem(SCREEN_BLOCK, new Item.Properties()));
-		KEYBOARD = registerItem("keyboard", new KeyboardItem(KEYBOARD_BLOCK, new Item.Properties()));
-		REDSTONE_CONTROLLER = registerItem("redctrl", new BlockItem(REDSTONE_CONTROL_BLOCK, new Item.Properties()));
-		REMOTE_CONTROLLER = registerItem("rctrl", new BlockItem(REMOTE_CONTROLLER_BLOCK, new Item.Properties()));
-		SERVER = registerItem("server", new BlockItem(SERVER_BLOCK, new Item.Properties()));
+		SCREEN = registerItem("screen", new BlockItem(SCREEN_BLOCK, itemProps("screen")));
+		KEYBOARD = registerItem("keyboard", new KeyboardItem(KEYBOARD_BLOCK, itemProps("keyboard")));
+		REDSTONE_CONTROLLER = registerItem("redctrl", new BlockItem(REDSTONE_CONTROL_BLOCK, itemProps("redctrl")));
+		REMOTE_CONTROLLER = registerItem("rctrl", new BlockItem(REMOTE_CONTROLLER_BLOCK, itemProps("rctrl")));
+		SERVER = registerItem("server", new BlockItem(SERVER_BLOCK, itemProps("server")));
 
 		SOUND_TYPING = registerSound("keyboard_type");
 		SOUND_UPGRADE_ADD = registerSound("upgrade_add");
