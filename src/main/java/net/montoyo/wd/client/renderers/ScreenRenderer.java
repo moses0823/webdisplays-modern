@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
+import net.montoyo.wd.client.ClientProxy;
 import net.montoyo.wd.entity.ScreenBlockEntity;
 import net.montoyo.wd.entity.ScreenData;
 import net.montoyo.wd.utilities.data.BlockSide;
@@ -66,17 +67,19 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 			if (scr == null)
 				continue;
 
+			Identifier tex;
+
 			if (scr.browser == null) {
 				diagnose("nobrowser@" + be.getBlockPos() + "/" + scr.side, "screen at %s side %s has no browser yet (MCEF not ready or out of range)", be.getBlockPos().toString(), scr.side.toString());
-				continue;
+				tex = ClientProxy.FALLBACK_SCREEN_TEX;
+			} else {
+				tex = scr.browser.getTextureId();
+				if (tex == null)
+					continue;
+
+				if (!scr.browser.hasTexture())
+					diagnose("notex@" + be.getBlockPos() + "/" + scr.side, "browser for screen at %s side %s exists but CEF has not delivered a frame yet", be.getBlockPos().toString(), scr.side.toString());
 			}
-
-			Identifier tex = scr.browser.getTextureId();
-			if (tex == null)
-				continue;
-
-			if (!scr.browser.hasTexture())
-				diagnose("notex@" + be.getBlockPos() + "/" + scr.side, "browser for screen at %s side %s exists but CEF has not delivered a frame yet", be.getBlockPos().toString(), scr.side.toString());
 
 			ScreenInfo info = new ScreenInfo();
 			info.texture = tex;

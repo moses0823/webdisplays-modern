@@ -55,6 +55,8 @@ public class ScreenData {
 
     public int mouseType;
 
+    private long lastCreateAttempt;
+
     public static ScreenData deserialize(CompoundTag tag) {
         ScreenData ret = new ScreenData();
         ret.side = BlockSide.values()[tag.getByteOr("Side", (byte) 0)];
@@ -207,6 +209,14 @@ public class ScreenData {
     }
 
     public void createBrowser(ScreenBlockEntity be, boolean doAnim) {
+        // Called from the client tick loop while the screen is in range; retry at most once
+        // per second so a failing/not-ready CEF does not spam warnings every tick.
+        long now = System.currentTimeMillis();
+        if (browser == null && now - lastCreateAttempt < 1000L)
+            return;
+
+        lastCreateAttempt = now;
+
         int w = rotation.isVertical ? resolution.y : resolution.x;
         int h = rotation.isVertical ? resolution.x : resolution.y;
 

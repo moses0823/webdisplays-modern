@@ -825,9 +825,13 @@ public class ScreenBlockEntity extends BlockEntity {
     public void deactivate() {
         for (ScreenData screen : screens)
             screen.closeBrowser();
+
+        loaded = false;
     }
 
     public void activate() {
+        loaded = true;
+
         for (ScreenData screen : screens) {
             if (screen.browser == null)
                 screen.createBrowser(this, false);

@@ -117,6 +117,9 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 	private long lastCefWarn = 0L;
 	private HttpServer assetServer;
 
+	/** Placeholder texture drawn on screens whose browser does not exist (yet). */
+	public static final Identifier FALLBACK_SCREEN_TEX = Identifier.fromNamespaceAndPath(WebDisplays.MODID, "fallback_screen");
+
 	/* ---------------------------------- MinePads ---------------------------------- */
 
 	public class PadData {
@@ -161,6 +164,7 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 		BlockEntityRendererRegistry.register(WDRegistries.SCREEN_BLOCK_ENTITY, ScreenRenderer::new);
 
 		MCEFApi.Initialization init = MCEFApi.initialize();
+		mc.getTextureManager().register(FALLBACK_SCREEN_TEX, BrowserTexture.fallback());
 		init.getFuture().whenComplete((api, err) -> {
 			if (err != null)
 				Log.error("MCEF Modern initialization failed: %s", err.toString());
@@ -467,10 +471,11 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 
 				double dist = distanceTo(tes, entity.position());
 
-				if (tes.isLoaded()) {
-					if (dist > WebDisplays.INSTANCE.unloadDistance2 * 16)
-						tes.deactivate();
-				} else if (dist <= WebDisplays.INSTANCE.loadDistance2 * 16)
+				// activate() only creates browsers that are still missing, so calling it while
+				// the screen is in range is what brings a freshly placed screen to life.
+				if (dist > WebDisplays.INSTANCE.unloadDistance2 * 16)
+					tes.deactivate();
+				else if (dist <= WebDisplays.INSTANCE.loadDistance2 * 16)
 					tes.activate();
 			}
 		}
