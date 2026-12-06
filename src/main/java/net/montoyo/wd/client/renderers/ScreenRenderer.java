@@ -71,7 +71,7 @@ public class ScreenRenderer implements BlockEntityRenderer<ScreenBlockEntity, Sc
 
 			if (scr.browser == null) {
 				diagnose("nobrowser@" + be.getBlockPos() + "/" + scr.side, "screen at %s side %s has no browser yet (MCEF not ready or out of range)", be.getBlockPos().toString(), scr.side.toString());
-				tex = ClientProxy.FALLBACK_SCREEN_TEX;
+				tex = ClientProxy.fallbackTexture();
 			} else {
 				tex = scr.browser.getTextureId();
 				if (tex == null)

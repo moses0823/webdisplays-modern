@@ -119,6 +119,20 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 
 	/** Placeholder texture drawn on screens whose browser does not exist (yet). */
 	public static final Identifier FALLBACK_SCREEN_TEX = Identifier.fromNamespaceAndPath(WebDisplays.MODID, "fallback_screen");
+	private static boolean fallbackRegistered;
+
+	/**
+	 * The placeholder uses a DynamicTexture, which needs the GPU device, so it must not be
+	 * created during client init. Register it on first use (i.e. while rendering).
+	 */
+	public static Identifier fallbackTexture() {
+		if (!fallbackRegistered) {
+			fallbackRegistered = true;
+			Minecraft.getInstance().getTextureManager().register(FALLBACK_SCREEN_TEX, BrowserTexture.fallback());
+		}
+
+		return FALLBACK_SCREEN_TEX;
+	}
 
 	/* ---------------------------------- MinePads ---------------------------------- */
 
@@ -164,7 +178,6 @@ public class ClientProxy extends SharedProxy implements ClientModInitializer {
 		BlockEntityRendererRegistry.register(WDRegistries.SCREEN_BLOCK_ENTITY, ScreenRenderer::new);
 
 		MCEFApi.Initialization init = MCEFApi.initialize();
-		mc.getTextureManager().register(FALLBACK_SCREEN_TEX, BrowserTexture.fallback());
 		init.getFuture().whenComplete((api, err) -> {
 			if (err != null)
 				Log.error("MCEF Modern initialization failed: %s", err.toString());
