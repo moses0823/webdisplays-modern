@@ -227,8 +227,13 @@ public class WebDisplays implements ModInitializer {
 
 	/** Translates the legacy wd:// scheme to the bundled loopback asset server. */
 	public static String translateUrl(String url) {
-		if (url == null || url.isEmpty())
+		if (url == null || url.isBlank())
 			return DEFAULT_PAGE;
+
+		// Guard against values that were corrupted into a human readable description.
+		for (int i = 0; i < url.length(); i++)
+			if (Character.isWhitespace(url.charAt(i)))
+				return DEFAULT_PAGE;
 
 		if (url.startsWith("mod://webdisplays/"))
 			return ASSET_SERVER_BASE + url.substring("mod://webdisplays/".length());

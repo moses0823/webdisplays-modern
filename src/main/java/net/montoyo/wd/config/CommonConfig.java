@@ -105,6 +105,11 @@ public class CommonConfig {
 	public static void postLoad() {
 		WebDisplays.INSTANCE.miniservPort = MiniServ.miniservPort;
 		WebDisplays.INSTANCE.miniservQuota = MiniServ.miniservQuota * 1024L;
+
+		// Older builds could read a field comment back as the value; never let that reach the browser.
+		String home = Browser.homepage;
+		if (home == null || home.isBlank() || home.chars().anyMatch(Character::isWhitespace))
+			Browser.homepage = "mod://webdisplays/main.html";
 	}
 	
 	//    //Comments & shit

@@ -180,8 +180,17 @@ return new JsonPrimitive(value.toString());
 		}
 
 		loaded = out;
-		save();
 		postLoad();
+
+		// postLoad() may repair values; persist those repairs instead of the raw file contents.
+		for (Map.Entry<String, Field> e : fields.entrySet()) {
+			try {
+				writePath(out, e.getKey(), toJson(e.getValue().getType(), e.getValue().get(null)));
+			} catch (IllegalAccessException ignored) {
+			}
+		}
+
+		save();
 	}
 
 	private static JsonElement readPath(JsonObject obj, String dotted) {
@@ -212,6 +221,11 @@ return new JsonPrimitive(value.toString());
 
 	private static Object fromJson(Field field, JsonElement el) {
 		Class<?> t = field.getType();
+
+		// Comments used to be written under the value key; never accept a container where a scalar is expected.
+		if (t != String[].class && (el.isJsonArray() || el.isJsonObject()))
+			throw new RuntimeException("Expected a scalar value for " + field.getName());
+
 		if (t == boolean.class) return el.getAsBoolean();
 		if (t == int.class) return el.getAsInt();
 		if (t == long.class) return el.getAsLong();
@@ -219,6 +233,9 @@ return new JsonPrimitive(value.toString());
 		if (t == float.class) return el.getAsFloat();
 		if (t == String.class) return el.getAsString();
 		if (t == String[].class) {
+			if (!el.isJsonArray())
+				throw new RuntimeException("Expected an array value for " + field.getName());
+
 			JsonArray arr = el.getAsJsonArray();
 			String[] ret = new String[arr.size()];
 			for (int i = 0; i < ret.length; i++) ret[i] = arr.get(i).getAsString();
